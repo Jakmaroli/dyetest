@@ -1,6 +1,6 @@
 /** Starts Tirion through Omega's supervisor, with only the environment it needs. */
 import { existsSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createShellSubagentProfile,
@@ -15,13 +15,6 @@ const TIMEOUT_MS = (TIMEOUT_S + 60) * 1000;
 
 /** Nothing else: no Sonar, GitHub or model keys. */
 const PASSED = ["HOME", "USER", "PATH"];
-
-const SCHEMA = {
-  type: "object",
-  required: ["summary", "testAdded"],
-  additionalProperties: false,
-  properties: { summary: { type: "string" }, testAdded: { type: "string" } },
-};
 
 export interface TirionRun {
   leak: string;
@@ -44,7 +37,6 @@ function command(tree: string, attempt: string): string[] {
     ...["--prompt", `@${join(attempt, "brief.md")}`, "--cd", tree, "--access", "workspace"],
     ...["--prompt-permission-mode", "allow-and-record", "--shell-sandbox", "best-effort"],
     ...["--timeout", String(TIMEOUT_S)],
-    ...["--output-schema", `@${join(attempt, "fix-result.schema.json")}`],
     ...["--format", "result-json", "--result-file", join(attempt, "tirion-result.json")],
     "--no-memory-auto-save",
   ];
@@ -76,7 +68,6 @@ export async function runTirion(run: TirionRun): Promise<string | undefined> {
   const { leak, tree, attempt, sessions } = run;
   const result = join(attempt, "tirion-result.json");
   await rm(result, { force: true });
-  await writeFile(join(attempt, "fix-result.schema.json"), JSON.stringify(SCHEMA));
 
   const env: Record<string, string> = {};
   for (const name of PASSED) {

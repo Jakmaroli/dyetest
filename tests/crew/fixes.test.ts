@@ -74,6 +74,8 @@ describe("runFixes", () => {
     expect(value("--format")).toBe("result-json");
     expect(args).toContain("--no-memory-auto-save");
     expect(args).not.toContain("--allow-network");
+    // Tirion refuses this one with the claude_code provider.
+    expect(args).not.toContain("--output-schema");
   });
 
   it.each<[string, Step, string]>([

@@ -49,10 +49,13 @@ step reads that file and skips every `caseId` already there. A half-written last
 ```sh
 tirion --prompt "@brief.md" --cd <worktree> --access workspace \
   --prompt-permission-mode allow-and-record --shell-sandbox best-effort \
-  --timeout 900 --output-schema @fix-result.schema.json \
+  --timeout 900 \
   --format result-json --result-file tirion-result.json --no-memory-auto-save
 ```
 Do not add `--allow-network`: without it, network requests are refused.
+
+Do not add `--output-schema`: with provider `claude_code` and model `claude-sonnet-5-6`, Tirion
+0.6.0.998 exits 1 before doing any work, saying the provider does not support it (ran it).
 
 **Vortex** is Tirion's own link to SonarQube. It checks changed files when a task completes.
 `tirion vortex setup --cloud eu --organization <org> --project <key> < token.txt`, then
