@@ -1,10 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, openSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, openSync, rmSync } from "node:fs";
 import { mkdir, readdir } from "node:fs/promises";
 import { createServer } from "node:net";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Place, Source } from "../core/types.ts";
+import { MARK, saveApp } from "./pids.ts";
 import type { TargetPack } from "./target.ts";
 
 const STOP_MS = 5000;
@@ -14,6 +16,8 @@ export interface AppOptions {
   caseDir: string;
   stubUrl: string;
   readyMs?: number;
+  /** Where the app's process id is saved while it runs. */
+  pidFile?: string | undefined;
 }
 
 export interface App {
@@ -47,14 +51,19 @@ function launch(pack: TargetPack, options: AppOptions, port: number): ChildProce
   const values = { data: join(options.caseDir, "data"), stub: options.stubUrl };
   const out = openSync(join(options.caseDir, "log", "stdout.log"), "a");
   const err = openSync(join(options.caseDir, "log", "stderr.log"), "a");
+  const token = randomUUID();
   try {
     // A program with a path is inside the target's folder. A bare name is found on PATH.
     const inside = program.includes("/") && !isAbsolute(program);
-    return spawn(inside ? join(options.codeDir, program) : program, args, {
+    const child = spawn(inside ? join(options.codeDir, program) : program, args, {
       cwd: options.codeDir,
-      env: environment(pack, values),
+      env: { ...environment(pack, values), [MARK]: token },
       stdio: ["ignore", out, err],
     });
+    if (options.pidFile && child.pid !== undefined) {
+      saveApp(options.pidFile, { pid: child.pid, token, owner: process.pid });
+    }
+    return child;
   } finally {
     closeSync(out);
     closeSync(err);
@@ -96,6 +105,7 @@ export async function startApp(pack: TargetPack, options: AppOptions): Promise<A
     await exit;
     clearTimeout(timer);
     process.removeListener("exit", kill);
+    if (options.pidFile) rmSync(options.pidFile, { force: true });
   };
 
   const url = `http://127.0.0.1:${port}`;

@@ -14,6 +14,8 @@ export interface CaseOptions {
   codeDir: string;
   /** The case gets a fresh folder of its own in here. */
   workDir: string;
+  /** Where the app's process id is saved while it runs. */
+  pidFile?: string;
 }
 
 interface TargetCode {
@@ -38,11 +40,13 @@ interface Run {
   stub: Stub;
   statuses: number[];
   saved: () => void;
+  pidFile: string | undefined;
 }
 
 /** Starts a fresh app, runs the flow and always stops the app again. */
-async function drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses, saved }: Run) {
-  const app = await startApp(pack, { codeDir, caseDir: dir, stubUrl: stub.url });
+async function drive(run: Run) {
+  const { pack, parts, dye, dir, codeDir, flow, stub, statuses, saved, pidFile } = run;
+  const app = await startApp(pack, { codeDir, caseDir: dir, stubUrl: stub.url, pidFile });
   try {
     const failing = parts.failure !== "none";
     await flow({
@@ -69,7 +73,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export async function runCase(
   pack: TargetPack,
   caseId: string,
-  { codeDir, workDir }: CaseOptions,
+  { codeDir, workDir, pidFile }: CaseOptions,
 ): Promise<CaseResult> {
   const parts = parseCaseId(pack, caseId);
   const code = await targetCode(pack.name);
@@ -90,7 +94,7 @@ export async function runCase(
   };
   const stub = await startStub(code.stubScript(dye), join(dir, "outgoing"));
   try {
-    await drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses, saved });
+    await drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses, saved, pidFile });
   } catch (failed) {
     error = message(failed);
   } finally {
