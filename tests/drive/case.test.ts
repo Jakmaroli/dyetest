@@ -54,6 +54,27 @@ describe("runCase with the fake app", () => {
     expect(signup).toContain("set-cookie");
   });
 
+  it.each(pack.failures.filter((failure) => !["none", "tts_timeout"].includes(failure)))(
+    "reports the clip when %s leaves no draft",
+    async (failure) => {
+      const result = await run(`boldidi.visit_draft.${failure}.english.en`);
+      // The fake app keeps the clip. Bol Didi deletes it after bad JSON.
+      expect(result.hits).toContainEqual(
+        expect.objectContaining({ field: "clip", place: "files" }),
+      );
+    },
+  );
+
+  it.each([
+    "visit_draft.none",
+    "visit_draft.tts_timeout",
+    "visit_field.llm_down",
+    "visit_field.stt_timeout",
+  ])("allows the clip of a saved draft in %s", async (job) => {
+    const result = await run(`boldidi.${job}.english.en`);
+    expect(result).toMatchObject({ status: "clean", hits: [] });
+  });
+
   it("is clean when nothing is where it should not be", async () => {
     const result = await run("boldidi.visit_confirm.none.english.en");
     expect(result).toMatchObject({ status: "clean", hits: [], httpStatus: [200, 200, 200] });

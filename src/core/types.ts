@@ -38,6 +38,16 @@ export interface Rule {
 /** A value that must be gone once one of these flows has ended. */
 export interface GoneRule extends Rule {
   flows: string[];
+  /** When given, only after one of these failures, and only if no draft was saved. */
+  failures?: string[];
+}
+
+/** How a case went, as far as the rules care. */
+export interface Outcome {
+  flow: string;
+  failure: string;
+  /** Whether the app answered that it saved a draft. */
+  saved: boolean;
 }
 
 /** The rules of one target. */

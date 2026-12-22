@@ -37,10 +37,11 @@ interface Run {
   flow: Flow;
   stub: Stub;
   statuses: number[];
+  saved: () => void;
 }
 
 /** Starts a fresh app, runs the flow and always stops the app again. */
-async function drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses }: Run) {
+async function drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses, saved }: Run) {
   const app = await startApp(pack, { codeDir, caseDir: dir, stubUrl: stub.url });
   try {
     const failing = parts.failure !== "none";
@@ -50,6 +51,7 @@ async function drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses }: R
       visitor: browsers(app.url, join(dir, "response"), statuses),
       arm: () => stub.setMode(parts.failure),
       failing,
+      saved,
     });
     // A case that never reached its failure proves nothing about it.
     if (failing && !stub.failed()) throw new Error(`${parts.failure} never happened`);
@@ -82,9 +84,13 @@ export async function runCase(
   const statuses: number[] = [];
   let hits: Hit[] = [];
   let error: string | undefined;
+  let draftSaved = false;
+  const saved = () => {
+    draftSaved = true;
+  };
   const stub = await startStub(code.stubScript(dye), join(dir, "outgoing"));
   try {
-    await drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses });
+    await drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses, saved });
   } catch (failed) {
     error = message(failed);
   } finally {
@@ -92,7 +98,8 @@ export async function runCase(
   }
   try {
     const found = await searchCase(dye, dir, await capture(pack, dir));
-    hits = findLeaks(found, pack.policy, parts.flow);
+    const { flow: name, failure } = parts;
+    hits = findLeaks(found, pack.policy, { flow: name, failure, saved: draftSaved });
   } catch (failed) {
     error ??= message(failed);
   }

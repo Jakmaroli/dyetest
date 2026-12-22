@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { relative, sep } from "node:path";
 import { dyePatterns, type Pattern } from "./forms.ts";
-import type { Dye, Hit, Place, Policy, Rule, Source } from "./types.ts";
+import type { Dye, GoneRule, Hit, Outcome, Place, Policy, Rule, Source } from "./types.ts";
 
 const EXCERPT_CHARS = 120;
 const PIN_PLACES: ReadonlySet<Place> = new Set(["log", "response"]);
@@ -123,14 +123,19 @@ function covers(rule: Rule, hit: Hit): boolean {
   );
 }
 
+function applies({ flows, failures }: GoneRule, { flow, failure, saved }: Outcome): boolean {
+  if (!flows.includes(flow)) return false;
+  return failures === undefined || (!saved && failures.includes(failure));
+}
+
 /**
- * The hits that are leaks after `flow` has ended: those the allowed list does not
+ * The hits that are leaks after a case has ended: those the allowed list does not
  * permit, and those a rule says must be gone by now.
  */
-export function findLeaks(hits: Hit[], policy: Policy, flow: string): Hit[] {
+export function findLeaks(hits: Hit[], policy: Policy, outcome: Outcome): Hit[] {
   return hits.filter(
     (hit) =>
       !policy.allowed.some((rule) => covers(rule, hit)) ||
-      policy.gone.some((rule) => rule.flows.includes(flow) && covers(rule, hit)),
+      policy.gone.some((rule) => applies(rule, outcome) && covers(rule, hit)),
   );
 }

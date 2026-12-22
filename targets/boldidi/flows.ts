@@ -45,6 +45,7 @@ async function record(context: FlowContext, client: Client): Promise<Draft | und
   const answer = await client("visit", "/api/visits", { method: "POST", form });
   const { id, record: fields } = answer.body;
   if (answer.status === 200 && typeof id === "string" && typeof fields === "object" && fields) {
+    context.saved();
     return { path: `/api/visits/${id}`, record: fields };
   }
   if (!context.failing) throw new Error(`visit answered ${answer.status} with no record`);

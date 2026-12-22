@@ -69,7 +69,12 @@ function rule(value: unknown): Rule {
 }
 
 function goneRule(value: unknown): GoneRule {
-  return { ...rule(value), flows: texts(fields(value, "A rule")["flows"], "flows") };
+  const { flows, failures } = fields(value, "A rule");
+  return {
+    ...rule(value),
+    flows: texts(flows, "flows"),
+    ...(failures === undefined ? {} : { failures: texts(failures, "failures") }),
+  };
 }
 
 export function parseTarget(yaml: string): TargetPack {

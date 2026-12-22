@@ -28,6 +28,8 @@ export interface FlowContext {
   visitor: () => Client;
   /** Call just before the step where the case's failure should start. */
   arm: () => void;
+  /** Call when the app answers that it saved a draft. */
+  saved: () => void;
   /** Whether the case has a failure. Then a failed step is expected, not an error. */
   failing: boolean;
 }

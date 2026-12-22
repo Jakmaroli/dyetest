@@ -56,3 +56,10 @@ gone:
   - field: clip
     place: files
     flows: [visit_confirm, visit_discard, visit_correct, export_register, supervisor_team]
+  # The app writes the clip before it calls speech-to-text. These failures end the first
+  # upload with no draft. tts_timeout is not one: the draft is saved before text-to-speech.
+  # A rule that names failures never applies when a draft was saved.
+  - field: clip
+    place: files
+    flows: [visit_draft, visit_field]
+    failures: [stt_down, stt_timeout, llm_down, llm_timeout, llm_echo, llm_bad_json]
