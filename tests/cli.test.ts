@@ -54,12 +54,14 @@ describe("run", () => {
   it.each(["night", "plug-test", "verify-log", "fix-one"])(
     "%s refuses names and folders that lead elsewhere",
     async (command) => {
+      // Far enough up to leave DyeTest and the temporary folder, wherever they are.
+      const up = "../".repeat(20);
       const bad = [
         ...["../up", "/etc", "a/b", "..", ".hidden", ""].map((name) => ["--name", name]),
         ["--name", "a", "--targets", "boldidi,../up"],
         ["--name", "a", "--leak", "../up"],
         ...["--runs-dir", "--work-dir"].flatMap((flag) =>
-          ["/etc", `${dir}/../../etc`, "../outside", `${ROOT}../outside`, tmpdir()].map((path) => [
+          ["/etc", `${dir}/../../etc`, `${up}etc`, `${ROOT}${up}etc`, tmpdir()].map((path) => [
             ...["--name", "a", flag, path],
           ]),
         ),
