@@ -3,6 +3,19 @@ name: boldidi
 codeDirEnv: BOLDIDI_DIR
 command: [.venv/bin/python, -m, uvicorn, backend.app.main:app, --host, 127.0.0.1, --port, "{port}"]
 ready: /api/health
+# The target's own tests, run from the folder with its code.
+test: [.venv/bin/python, -m, pytest, -q, -p, "no:cacheprovider"]
+# What each flow does, told to the fixer.
+about:
+  signup: a worker signs up with POST /api/signup, using the fake name, phone and PIN
+  login_wrong_pin: a worker signs up, then POST /api/login is tried with a wrong PIN
+  visit_confirm: a voice note is sent with POST /api/visits, then the draft is confirmed
+  visit_discard: a voice note is sent with POST /api/visits, then the draft is deleted
+  visit_draft: a voice note is sent with POST /api/visits and the draft is left there
+  visit_field: after a draft, one field is spoken again with POST /api/visits/<id>/field
+  visit_correct: a visit is recorded and confirmed, then corrected with PATCH /api/visits/<id>
+  export_register: a visit is confirmed, then /api/export.csv and /register are read
+  supervisor_team: a visit is confirmed, then a supervisor signs up and reads /api/team
 # The database is every file in the data folder whose name starts with this.
 database: boldidi.sqlite3
 # {data} is the case's data folder, {stub} the fake outside services.

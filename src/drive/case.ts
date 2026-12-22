@@ -12,6 +12,8 @@ import { ROOT, parseCaseId, type CaseParts, type TargetPack } from "./target.ts"
 export interface CaseOptions {
   /** Where the target's code is. */
   codeDir: string;
+  /** Where its programs are, when the code is a worktree without them. */
+  programDir?: string;
   /** The case gets a fresh folder of its own in here. */
   workDir: string;
   /** Where the app's process id is saved while it runs. */
@@ -41,12 +43,15 @@ interface Run {
   statuses: number[];
   saved: () => void;
   pidFile: string | undefined;
+  programDir: string | undefined;
 }
 
 /** Starts a fresh app, runs the flow and always stops the app again. */
 async function drive(run: Run) {
   const { pack, parts, dye, dir, codeDir, flow, stub, statuses, saved, pidFile } = run;
-  const app = await startApp(pack, { codeDir, caseDir: dir, stubUrl: stub.url, pidFile });
+  const { programDir } = run;
+  const options = { codeDir, programDir, caseDir: dir, stubUrl: stub.url, pidFile };
+  const app = await startApp(pack, options);
   try {
     const failing = parts.failure !== "none";
     await flow({
@@ -73,7 +78,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export async function runCase(
   pack: TargetPack,
   caseId: string,
-  { codeDir, workDir, pidFile }: CaseOptions,
+  { codeDir, programDir, workDir, pidFile }: CaseOptions,
 ): Promise<CaseResult> {
   const parts = parseCaseId(pack, caseId);
   const code = await targetCode(pack.name);
@@ -95,7 +100,8 @@ export async function runCase(
   };
   const stub = await startStub(code.stubScript(dye), join(dir, "outgoing"));
   try {
-    await drive({ pack, parts, dye, dir, codeDir, flow, stub, statuses, saved, pidFile });
+    const run = { pack, parts, dye, dir, codeDir, programDir, flow, stub, statuses };
+    await drive({ ...run, saved, pidFile });
   } catch (failed) {
     error = message(failed);
   } finally {

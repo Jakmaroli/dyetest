@@ -20,6 +20,10 @@ export interface TargetPack {
   shapes: string[];
   languages: string[];
   policy: Policy;
+  /** Runs the target's own tests. */
+  test?: string[];
+  /** What each flow does, in a sentence, for the fixer. */
+  about?: Record<string, string>;
 }
 
 export interface CaseParts {
@@ -77,16 +81,22 @@ function goneRule(value: unknown): GoneRule {
   };
 }
 
+function textMap(value: unknown, what: string): Record<string, string> {
+  const entries = Object.entries(fields(value, what));
+  return Object.fromEntries(entries.map(([name, v]) => [name, text(v, name)]));
+}
+
 export function parseTarget(yaml: string): TargetPack {
   const from = fields(parse(yaml), "target.yaml");
-  const env = Object.entries(fields(from["env"], "env"));
   return {
+    ...(from["test"] === undefined ? {} : { test: texts(from["test"], "test") }),
+    ...(from["about"] === undefined ? {} : { about: textMap(from["about"], "about") }),
     name: text(from["name"], "name"),
     codeDirEnv: text(from["codeDirEnv"], "codeDirEnv"),
     command: texts(from["command"], "command"),
     ready: text(from["ready"], "ready"),
     database: text(from["database"], "database"),
-    env: Object.fromEntries(env.map(([name, value]) => [name, text(value, name)])),
+    env: textMap(from["env"], "env"),
     flows: texts(from["flows"], "flows"),
     failureFlows: texts(from["failureFlows"], "failureFlows"),
     failures: texts(from["failures"], "failures"),

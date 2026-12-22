@@ -13,6 +13,8 @@ const STOP_MS = 5000;
 
 export interface AppOptions {
   codeDir: string;
+  /** Where a program named by a path inside the target is. Default: `codeDir`. */
+  programDir?: string | undefined;
   caseDir: string;
   stubUrl: string;
   readyMs?: number;
@@ -55,7 +57,8 @@ function launch(pack: TargetPack, options: AppOptions, port: number): ChildProce
   try {
     // A program with a path is inside the target's folder. A bare name is found on PATH.
     const inside = program.includes("/") && !isAbsolute(program);
-    const child = spawn(inside ? join(options.codeDir, program) : program, args, {
+    const programs = options.programDir ?? options.codeDir;
+    const child = spawn(inside ? join(programs, program) : program, args, {
       cwd: options.codeDir,
       env: { ...environment(pack, values), [MARK]: token },
       stdio: ["ignore", out, err],
