@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { main } from "../../scripts/one-case.ts";
 import { makeDye } from "../../src/core/dye.ts";
@@ -78,6 +78,14 @@ describe("runCase with the fake app", () => {
   it("is clean when nothing is where it should not be", async () => {
     const result = await run("boldidi.visit_confirm.none.english.en");
     expect(result).toMatchObject({ status: "clean", hits: [], httpStatus: [200, 200, 200] });
+  });
+
+  it("never lets the app write in the target's folder, given a relative work folder", async () => {
+    const id = "boldidi.signup.none.english.en";
+    const workDir = relative(process.cwd(), join(dir, "work"));
+    const result = await runCase(pack, id, { codeDir: dir, workDir });
+    expect(result.error).toBeUndefined();
+    expect(await readdir(dir)).toEqual(["work"]);
   });
 
   it("starts from an empty folder each time", async () => {

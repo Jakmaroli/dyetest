@@ -1,5 +1,5 @@
 import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { findLeaks, searchCase } from "../core/detect.ts";
 import { makeDye } from "../core/dye.ts";
@@ -80,7 +80,8 @@ export async function runCase(
   const flow = code.flows[parts.flow];
   if (!flow) throw new Error(`${pack.name} has no flow ${parts.flow}`);
   const dye = makeDye(caseId);
-  const dir = join(workDir, caseId);
+  // Absolute: the app runs in the target's folder, and must never write in it.
+  const dir = resolve(workDir, caseId);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
 
