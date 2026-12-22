@@ -37,9 +37,10 @@ function gh(env: NodeJS.ProcessEnv, ...args: string[]): string {
 
 /** `owner/name`, from the end of the remote's address. */
 export function slugOf(remote: string): string {
-  const [owner, name] = remote.replace(/(\.git)?\/*$/, "").split(/[/:]/).slice(-2);
+  // Split into parts first: one pattern for the trailing slashes and `.git` backtracks.
+  const [owner, name] = remote.split(/[/:]/).filter(Boolean).slice(-2);
   if (!owner || !name) throw new Error(`Not a repository address: ${remote}`);
-  return `${owner}/${name}`;
+  return `${owner}/${name.replace(/\.git$/, "")}`;
 }
 
 /** Pushes the branch if the remote does not have this commit. Git refuses a rewrite. */

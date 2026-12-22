@@ -132,7 +132,7 @@ async function filesUnder(dir: string): Promise<string[]> {
   return entries
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /** Every file of a finished case, with the place it belongs to. */

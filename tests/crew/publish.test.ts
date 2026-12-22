@@ -154,6 +154,7 @@ describe("publishing a fix", () => {
     "https://github.com/o/r.git",
     "https://github.com/o/r",
     "git@github.com:o/r.git",
+    "https://github.com/o/r.git//",
   ])("reads the repository from %s", (remote) => {
     expect(slugOf(remote)).toBe("o/r");
     expect(() => slugOf("r")).toThrow("Not a repository");

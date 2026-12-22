@@ -8,7 +8,7 @@ const CI_OR_SONAR =
 
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|(^|\/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\./;
 
-const TEST_NAME = /^\s*(?:async\s+)?def (test\w*)|\b(?:it|test)\(\s*["'`]([^"'`]+)/;
+const TEST_NAME = /(?:^\s*(?:async\s+)?def (test\w*))|(?:\b(?:it|test)\(\s*["'`]([^"'`]+))/;
 
 const SKIP =
   /mark\.(skip|skipif|xfail)\b|pytest\.(skip|xfail|importorskip)\(|unittest\.(skip|expectedFailure)|\b(it|test|describe)\.(skip|skipIf|only|todo)\b|\bxit\(|collect_ignore|--deselect|--ignore=/;
