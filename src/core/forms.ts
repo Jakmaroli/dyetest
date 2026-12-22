@@ -10,6 +10,10 @@ export interface Pattern {
 /** Shorter forms match by accident. */
 const MIN_BYTES = 6;
 
+/** Apps cut long text in logs, so a name longer than this is also searched by its start. */
+const LONG_NAME = 24;
+const START_CHARS = 20;
+
 type Encoded = [form: string, bytes: Buffer];
 
 const text = (form: string, value: string): Encoded => [form, Buffer.from(value)];
@@ -111,6 +115,20 @@ function clipForms(clip: Uint8Array): Encoded[] {
   return [["plain", bytes], ...urlForms(bytes), ...base64Forms(bytes)];
 }
 
+/** Part of a value, or another spelling of it, in every encoding. */
+function variantForms(name: string, value: string): Encoded[] {
+  return textForms(value).map(([form, bytes]): Encoded => [
+    form === "plain" ? name : `${name}-${form}`,
+    bytes,
+  ]);
+}
+
+function nameForms(value: string): Encoded[] {
+  const chars = Array.from(value);
+  if (chars.length <= LONG_NAME) return textForms(value);
+  return [...textForms(value), ...variantForms("start", chars.slice(0, START_CHARS).join(""))];
+}
+
 /** The last 8 digits and the spaced spellings, each in every encoding. */
 function phoneForms(phone: string): Encoded[] {
   const variants = [
@@ -118,13 +136,7 @@ function phoneForms(phone: string): Encoded[] {
     ["spaced", `${phone.slice(0, 5)} ${phone.slice(5)}`],
     ["spaced", `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`],
   ] as const;
-  const encoded = variants.flatMap(([name, value]) =>
-    textForms(value).map(([form, bytes]): Encoded => [
-      form === "plain" ? name : `${name}-${form}`,
-      bytes,
-    ]),
-  );
-  return [...textForms(phone), ...encoded];
+  return [...textForms(phone), ...variants.flatMap(([name, value]) => variantForms(name, value))];
 }
 
 /** Drops short forms, and forms that come out as the same bytes as an earlier one. */
@@ -140,8 +152,8 @@ function patterns(field: Hit["field"], forms: Encoded[]): Pattern[] {
 /** Everything to look for, except the PIN, which has its own rule. */
 export function dyePatterns(dye: Dye): Pattern[] {
   return [
-    ...patterns("child", textForms(dye.child)),
-    ...patterns("mother", textForms(dye.mother)),
+    ...patterns("child", nameForms(dye.child)),
+    ...patterns("mother", nameForms(dye.mother)),
     ...patterns("phone", phoneForms(dye.phone)),
     ...patterns("clip", clipForms(dye.clip)),
   ];
