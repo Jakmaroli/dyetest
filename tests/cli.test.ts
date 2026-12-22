@@ -1,16 +1,54 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.ts";
 
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "dyetest-cli-"));
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await rm(dir, { recursive: true, force: true });
+});
+
+async function call(args: string[]) {
+  const lines: string[] = [];
+  const code = await run(args, (line) => lines.push(line));
+  return { code, lines };
+}
+
 describe("run", () => {
-  it.each(["night", "plug-test", "report", "verify-log"])("says %s is not built", (command) => {
-    const lines: string[] = [];
-    expect(run([command], (line) => lines.push(line))).toBe(1);
-    expect(lines).toEqual([`${command}: not built yet`]);
+  it("says report is not built", async () => {
+    expect(await call(["report"])).toEqual({ code: 1, lines: ["report: not built yet"] });
   });
 
-  it("handles a missing command", () => {
-    const lines: string[] = [];
-    expect(run([], (line) => lines.push(line))).toBe(1);
-    expect(lines).toEqual(["(no command): not built yet"]);
+  it("handles a missing or unknown command", async () => {
+    expect((await call([])).lines).toEqual(["(no command): not built yet"]);
+    expect((await call(["toString"])).lines).toEqual(["toString: not built yet"]);
+  });
+
+  it.each([
+    [["night"], "--name"],
+    [["night", "--name", "a", "--hours", "soon"], "--hours"],
+    [["night", "--name", "a", "--speed", "2"], "--speed"],
+  ])("explains what is wrong with %j", async (args, message) => {
+    const { code, lines } = await call(args);
+    expect(code).toBe(1);
+    expect(lines[0]).toContain(message);
+  });
+
+  it("runs a night and then verifies its log", async () => {
+    vi.stubEnv("BOLDIDI_DIR", dir);
+    const where = ["--name", "a", "--runs-dir", dir, "--work-dir", dir];
+    const night = await call(["night", ...where, "--only", "nothing"]);
+    expect(night).toEqual({ code: 1, lines: ["No job called nothing"] });
+
+    const short = await call(["verify-log", ...where]);
+    expect(short.code).toBe(1);
+    expect(short.lines.at(-1)).toBe("a: the log FAILED");
+    const passed = await call(["verify-log", ...where, "--hours", "0"]);
+    expect(passed).toEqual({ code: 0, lines: ["a: the log passed"] });
   });
 });
