@@ -3,6 +3,9 @@ name: boldidi
 codeDirEnv: BOLDIDI_DIR
 command: [.venv/bin/python, -m, uvicorn, backend.app.main:app, --host, 127.0.0.1, --port, "{port}"]
 ready: /api/health
+# Where fix branches are pushed as draft pull requests, and their SonarQube Cloud project.
+remote: https://github.com/Jakmaroli/boldidi-dyetest-target.git
+sonarProjectKey: Jakmaroli_boldidi-dyetest-target
 # The target's own tests, run from the folder with its code.
 test: [.venv/bin/python, -m, pytest, -q, -p, "no:cacheprovider"]
 # What each flow does, told to the fixer.

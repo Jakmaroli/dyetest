@@ -8,6 +8,7 @@ import {
   LocalSandbox,
   SubagentSupervisor,
 } from "@future-agi/omega-core";
+import { programOn } from "../core/paths.ts";
 
 /** Tirion's own time limit, and ours a minute later in case it does not stop. */
 const TIMEOUT_S = 900;
@@ -56,7 +57,11 @@ export interface Outcome {
   stopped?: string;
   /** Tirion says it did not finish. What it changed still goes to the gate. */
   unfinished?: string;
+  /** It stopped on a usage limit, so another run now would stop too. */
+  limit?: boolean;
 }
+
+const LIMIT = /usage[ _-]?limit|rate[ _-]?limit|quota|\b429\b|credit balance/i;
 
 /** Tirion's own verdict never proves or refuses a fix. It can only say the run broke. */
 function outcome(code: number, result: ResultFile | undefined, stderr: string): Outcome {
@@ -64,7 +69,8 @@ function outcome(code: number, result: ResultFile | undefined, stderr: string): 
   const kind = result?.exit_classification ?? "no result";
   const said = result?.error ? JSON.stringify(result.error) : stderr.trim().slice(-300);
   const why = `Tirion exited ${code} (${kind}): ${said.slice(0, 300)}`;
-  return kind === "incomplete" ? { unfinished: why } : { stopped: why };
+  if (kind === "incomplete") return { unfinished: why };
+  return { stopped: why, limit: LIMIT.test(`${kind} ${said} ${stderr.slice(-600)}`) };
 }
 
 /**
@@ -85,7 +91,7 @@ export async function runTirion(run: TirionRun): Promise<Outcome> {
   const profile = createShellSubagentProfile({
     id: "tirion-fixer",
     name: "Tirion fixer",
-    command: "tirion",
+    command: programOn("tirion", env["PATH"]),
     args: command(tree, attempt),
     env,
     timeoutMs: TIMEOUT_MS,

@@ -36,7 +36,7 @@ export function isOurs(pid: number, token: string, proc = "/proc"): boolean {
   }
 }
 
-function alive(pid: number): boolean {
+export function alive(pid: number): boolean {
   try {
     return process.kill(pid, 0);
   } catch {
@@ -44,7 +44,7 @@ function alive(pid: number): boolean {
   }
 }
 
-function signal(pid: number, name: NodeJS.Signals): void {
+export function signal(pid: number, name: NodeJS.Signals): void {
   try {
     process.kill(pid, name);
   } catch {

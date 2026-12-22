@@ -22,6 +22,10 @@ export interface TargetPack {
   policy: Policy;
   /** Runs the target's own tests. */
   test?: string[];
+  /** Where fix branches are pushed. Given together with `sonarProjectKey`. */
+  remote?: string;
+  /** The target's project in SonarQube Cloud. */
+  sonarProjectKey?: string;
   /** What each flow does, in a sentence, for the fixer. */
   about?: Record<string, string>;
 }
@@ -86,9 +90,19 @@ function textMap(value: unknown, what: string): Record<string, string> {
   return Object.fromEntries(entries.map(([name, v]) => [name, text(v, name)]));
 }
 
+function publishing(from: Fields): Pick<TargetPack, "remote" | "sonarProjectKey"> {
+  const { remote, sonarProjectKey } = from;
+  if (remote === undefined && sonarProjectKey === undefined) return {};
+  return {
+    remote: text(remote, "remote"),
+    sonarProjectKey: text(sonarProjectKey, "sonarProjectKey"),
+  };
+}
+
 export function parseTarget(yaml: string): TargetPack {
   const from = fields(parse(yaml), "target.yaml");
   return {
+    ...publishing(from),
     ...(from["test"] === undefined ? {} : { test: texts(from["test"], "test") }),
     ...(from["about"] === undefined ? {} : { about: textMap(from["about"], "about") }),
     name: text(from["name"], "name"),
