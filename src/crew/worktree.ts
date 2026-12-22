@@ -1,4 +1,4 @@
-/** Git, for the fix worktrees. Nothing here pushes, and nothing touches the target's checkout. */
+/** Git, for the fix worktrees. Nothing here touches the target's checkout. */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -10,6 +10,8 @@ const MAX_BYTES = 64 * 1024 * 1024;
 function gitEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const name of ["HOME", "PATH", "USER"]) env[name] = process.env[name];
+  // A push that wants a password fails instead of waiting all night.
+  env["GIT_TERMINAL_PROMPT"] = "0";
   return env;
 }
 
@@ -49,6 +51,21 @@ export function freshWorktree(repo: string, path: string, branch: string, base: 
   git(repo, "worktree", "add", "--quiet", "-B", branch, path, base);
 }
 
+/** A worktree on the branch as an earlier attempt left it, so a retry only adds commits. */
+export function resumeWorktree(repo: string, path: string, branch: string, base: string): void {
+  freshWorktree(repo, path, branch, builtOn(repo, branch, base) ? branch : base);
+}
+
+function builtOn(repo: string, branch: string, base: string): boolean {
+  try {
+    git(repo, "merge-base", "--is-ancestor", base, `refs/heads/${branch}`);
+    return true;
+  } catch {
+    // No such branch yet, or one from other code.
+    return false;
+  }
+}
+
 /** Commits everything changed in the worktree, if anything was. */
 export function commitAll(tree: string, message: string): void {
   git(tree, "add", "--all");
@@ -71,8 +88,8 @@ export function changes(tree: string, base: string): Change[] {
     });
 }
 
-export const patch = (tree: string, base: string) =>
-  git(tree, "diff", "--no-renames", "--no-ext-diff", "--binary", base, "HEAD");
+export const patch = (tree: string, base: string, end = "HEAD") =>
+  git(tree, "diff", "--no-renames", "--no-ext-diff", "--binary", base, end);
 
 /** Merges each branch into the worktree. Returns those that clash, which stay out. */
 export function mergeEach(tree: string, branches: string[]): string[] {

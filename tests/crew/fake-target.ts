@@ -75,7 +75,7 @@ export const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 /** A night whose first pass found the log and clip leaks in two cases. */
-export async function fakeTarget(plan: Step[]) {
+export async function fakeTarget(plan: Step[], leaking = "log\nfiles\n") {
   const root = await mkdtemp(join(tmpdir(), "dyetest-fix-"));
   const repo = join(root, "repo");
   const bin = join(root, "bin");
@@ -83,7 +83,7 @@ export async function fakeTarget(plan: Step[]) {
   await mkdir(join(repo, "tests"), { recursive: true });
   await mkdir(bin);
 
-  await writeFile(join(repo, "leaks.txt"), "log\nfiles\n");
+  await writeFile(join(repo, "leaks.txt"), leaking);
   await writeFile(join(repo, "tests", "test_app.py"), "def test_works():\n    pass\n");
   // The target's tests fail when this file is there.
   await writeFile(join(repo, "run-tests.sh"), "test ! -e fails\n");

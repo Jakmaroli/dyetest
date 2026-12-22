@@ -59,12 +59,24 @@ function mustStayTrue(pack: TargetPack, leak: Leak, hits: Hit[]): string {
   ]);
 }
 
+function refusal(reasons: string[]): string {
+  if (reasons.length === 0) return "";
+  return `
+## Why the last attempt was refused
+
+Any commits it made are already on this branch. Build on them.
+
+${list(reasons.map((reason) => reason.replace(/\n/g, "\n  ")))}
+`;
+}
+
 /** `test` is the command that runs the target's tests from the worktree. */
 export function writeBrief(
   pack: TargetPack,
   leak: Leak,
   results: CaseResult[],
   test: string,
+  refused: string[] = [],
 ): string {
   const hits = hitsOf(leak, results);
   return `# Data leak: ${leak.title}
@@ -97,5 +109,5 @@ ${list([
   "Do not edit CI or SonarQube settings, and do not add NOSONAR.",
   `Run the tests with: \`${test}\``,
 ])}
-`;
+${refusal(refused)}`;
 }

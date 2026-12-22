@@ -120,7 +120,7 @@ describe("the gate on a real worktree", () => {
       fs.readFile(join(folder, "gate.json"), "utf8"),
     );
     // Two leaking cases, then the two cases without a failure.
-    expect(JSON.parse(verdict)).toEqual({ pass: true, reasons: [], casesRun: 4 });
+    expect(JSON.parse(verdict)).toEqual({ pass: true, reasons: [], casesRun: 4, try: 1 });
   });
 
   it("refuses when the target has no test command", async () => {

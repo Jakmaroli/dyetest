@@ -173,9 +173,11 @@ describe("fixOne", () => {
     expect(lines[1]).toContain("Why: Tirion exited 1");
 
     await target.setPlan([FIX_LOG, FIX_CLIP]);
+    // The first try and two retries.
+    expect(await target.seen()).toHaveLength(3);
     expect(await fixOne(target.options, id, print)).toBe(0);
     expect(lines.at(-1)).toContain("diff.patch");
-    expect(await target.seen()).toHaveLength(2);
+    expect(await target.seen()).toHaveLength(4);
     expect((await readLeaks(target.dir))![1]?.state).toBe("found");
   });
 });

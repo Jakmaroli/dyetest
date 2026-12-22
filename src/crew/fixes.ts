@@ -8,8 +8,10 @@ import { logEvent } from "../core/log.ts";
 import type { CaseResult, Leak } from "../core/types.ts";
 import { runCase, type CaseOptions } from "../drive/case.ts";
 import { loadTarget, ROOT, type TargetPack } from "../drive/target.ts";
+import { publishes } from "./accept.ts";
 import { branchOf, fixLeak, type FixContext } from "./fix.ts";
 import { nightPaths, readResults } from "./records.ts";
+import type { SonarOptions } from "./sonar.ts";
 import { saveLeaks, triage } from "./triage.ts";
 import { freshWorktree, head, mergeEach, treesRoot } from "./worktree.ts";
 
@@ -21,6 +23,8 @@ export interface FixOptions {
   load?: (name: string) => Promise<TargetPack>;
   runCase?: (pack: TargetPack, caseId: string, options: CaseOptions) => Promise<CaseResult>;
   provider?: () => ModelProvider;
+  /** Where SonarQube is and how long to wait for it. */
+  sonar?: SonarOptions;
 }
 
 interface Target {
@@ -58,7 +62,8 @@ function contextFor(options: FixOptions, dir: string, target: Target): FixContex
     const cases = { codeDir, programDir: repo, workDir: join(workDir, name, where), pidFile };
     return (options.runCase ?? runCase)(pack, caseId, cases);
   };
-  return { dir, pack, repo, base, trees, results: readResults(dir), env, runIn };
+  const sonar = options.sonar ? { sonar: options.sonar } : {};
+  return { dir, pack, repo, base, trees, results: readResults(dir), env, runIn, ...sonar };
 }
 
 /** A local branch with every proven fix that merges. A clashing one stays on its own. */
@@ -81,8 +86,8 @@ export interface Fixed {
 }
 
 /**
- * Triage, then a fix for each leak not yet decided. With `only`, one new attempt at
- * that leak unless it is already proven.
+ * Triage, then a fix for each leak not yet decided. With `only`, that leak is taken up
+ * again unless it is proven and, where the target publishes, has its pull request.
  */
 export async function runFixes(options: FixOptions, only?: string): Promise<Fixed> {
   const dir = resolve(options.runsDir, options.name);
@@ -94,12 +99,14 @@ export async function runFixes(options: FixOptions, only?: string): Promise<Fixe
   }
   const targets = await targetsOf(options, dir, [...new Set(leaks.map((l) => l.target))]);
   for (const [index, leak] of leaks.entries()) {
+    const target = targets.get(leak.target);
+    if (!target) continue;
+    const settled = leak.state === "proven" && (leak.pr !== undefined || !publishes(target.pack));
     const wanted =
       only === undefined
         ? leak.state === "found" || leak.state === "fixing"
-        : leak.id === only && leak.state !== "proven";
-    const target = targets.get(leak.target);
-    if (!wanted || !target) continue;
+        : leak.id === only && !settled;
+    if (!wanted) continue;
     await fixLeak(contextFor(options, dir, target), leak, async (changed) => {
       leaks[index] = changed;
       await saveLeaks(dir, leaks);

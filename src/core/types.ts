@@ -87,4 +87,6 @@ export interface Leak {
   example: Hit;
   state: "found" | "fixing" | "proven" | "needs-human";
   reason?: string;
+  /** The draft pull request with the fix. */
+  pr?: string;
 }
