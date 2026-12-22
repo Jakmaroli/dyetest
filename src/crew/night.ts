@@ -1,0 +1,143 @@
+/** A night: every job of the plan, pass after pass, safe to kill and start again. */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { logEvent } from "../core/log.ts";
+import type { CaseResult } from "../core/types.ts";
+import { runCase, type CaseOptions } from "../drive/case.ts";
+import { stopLeftover } from "../drive/pids.ts";
+import { loadTarget, type TargetPack } from "../drive/target.ts";
+import { jobState, runJob } from "./job.ts";
+import { buildPlan, loadOrMakePlan, passId, type Job, type Plan } from "./plan.ts";
+import { keyOf, nightPaths, readResults } from "./records.ts";
+
+const ALIVE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+export interface NightOptions {
+  name: string;
+  targets: string[];
+  only?: string | undefined;
+  /** The least time to run. */
+  hours: number;
+  runsDir: string;
+  workDir: string;
+  env: NodeJS.ProcessEnv;
+  load?: (name: string) => Promise<TargetPack>;
+  runCase?: (pack: TargetPack, caseId: string, options: CaseOptions) => Promise<CaseResult>;
+  aliveMs?: number;
+}
+
+interface Night {
+  dir: string;
+  plan: Plan;
+  restart: boolean;
+  deadline: number;
+  run: (job: Job, caseId: string) => Promise<CaseResult>;
+  /** Jobs still to run in this pass. */
+  left: number;
+  failed: number;
+}
+
+const done = (dir: string) => readResults(dir).length;
+const log = (dir: string, message: string) => logEvent(nightPaths(dir).log, "night", message);
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Finds each target's code before anything runs, so a wrong path fails at once. */
+async function caseRunner(options: NightOptions, plan: Plan, dir: string): Promise<Night["run"]> {
+  const load = options.load ?? loadTarget;
+  const targets = new Map<string, { pack: TargetPack; codeDir: string }>();
+  for (const name of plan.targets) {
+    const pack = await load(name);
+    const codeDir = options.env[pack.codeDirEnv];
+    if (!codeDir || !existsSync(codeDir)) {
+      throw new Error(`Set ${pack.codeDirEnv} in .env to the folder with ${name}'s code`);
+    }
+    targets.set(name, { pack, codeDir });
+  }
+  const workDir = join(options.workDir, options.name);
+  const pidFile = nightPaths(dir).app;
+  return (job, caseId) => {
+    const target = targets.get(job.target);
+    if (!target) throw new Error(`The plan has no target ${job.target}`);
+    const { pack, codeDir } = target;
+    return (options.runCase ?? runCase)(pack, caseId, { codeDir, workDir, pidFile });
+  };
+}
+
+/** Stops what a killed run left, writes the start line and reads or makes the plan. */
+async function openNight(options: NightOptions): Promise<Night> {
+  if (!/^\w[\w.-]*$/.test(options.name)) throw new Error(`Not a night name: ${options.name}`);
+  const dir = join(options.runsDir, options.name);
+  const paths = nightPaths(dir);
+  const restart = existsSync(paths.log);
+  const leftover = await stopLeftover(paths.app);
+  const again = restart ? " (restart)" : "";
+  log(dir, `start hours=${options.hours} cases already done=${done(dir)}${again}`);
+  if (leftover !== undefined) log(dir, `stopped left-over app pid=${leftover}`);
+
+  const load = options.load ?? loadTarget;
+  const plan = await loadOrMakePlan(paths.plan, async () =>
+    buildPlan(await Promise.all(options.targets.map((name) => load(name))), options.only),
+  );
+  const deadline = Date.now() + options.hours * HOUR_MS;
+  const run = await caseRunner(options, plan, dir);
+  return { dir, plan, restart, deadline, run, left: 0, failed: 0 };
+}
+
+function startedBefore(dir: string, keys: string[]): boolean {
+  const saved = new Set(readResults(dir).map(keyOf));
+  return keys.some((key) => saved.has(key) || existsSync(nightPaths(dir).checkpoint(key)));
+}
+
+/** A job that fails is logged and left for the next start. The night goes on. */
+async function nightJob(night: Night, job: Job, pass: number): Promise<void> {
+  const { dir } = night;
+  const key = passId(job.id, pass);
+  const { saved, next } = await jobState(dir, key);
+  if (!next) return;
+  const cases = readResults(dir).filter((result) => keyOf(result) === key).length;
+  if (night.restart && (saved || cases > 0)) {
+    log(dir, `RESUME job=${key} step=${next} cases already done=${cases}`);
+  }
+  try {
+    await runJob({ job, pass, dir, runCase: (caseId) => night.run(job, caseId) });
+  } catch (error) {
+    night.failed += 1;
+    log(dir, `job=${key} FAILED ${reason(error)}`);
+  }
+}
+
+/** Passes until the time is up. A pass that was started is always finished. */
+async function runPasses(night: Night): Promise<number> {
+  const { dir, plan } = night;
+  for (let pass = 1; ; pass++) {
+    const keys = plan.jobs.map((job) => passId(job.id, pass));
+    const over = Date.now() >= night.deadline;
+    if (pass > 1 && over && !startedBefore(dir, keys)) return pass - 1;
+    if (pass > 1) log(dir, `pass=${pass} with new dye`);
+    const before = done(dir);
+    const failedBefore = night.failed;
+    night.left = keys.length;
+    for (const job of plan.jobs) {
+      await nightJob(night, job, pass);
+      night.left -= 1;
+    }
+    // Repeating a pass that could not run anything would only spin.
+    if (night.failed > failedBefore && done(dir) === before) return pass;
+  }
+}
+
+/** Returns how many jobs failed. */
+export async function runNight(options: NightOptions): Promise<number> {
+  const night = await openNight(options);
+  const alive = setInterval(() => {
+    log(night.dir, `alive cases done=${done(night.dir)} jobs left=${night.left}`);
+  }, options.aliveMs ?? ALIVE_MS);
+  try {
+    const passes = await runPasses(night);
+    log(night.dir, `done cases=${done(night.dir)} passes=${passes} jobs failed=${night.failed}`);
+    return night.failed;
+  } finally {
+    clearInterval(alive);
+  }
+}
