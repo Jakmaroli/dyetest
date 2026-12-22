@@ -14,7 +14,8 @@ function gitEnv(): NodeJS.ProcessEnv {
 }
 
 export function git(dir: string, ...args: string[]): string {
-  return execFileSync("git", ["-C", dir, "-c", "core.quotePath=false", ...args], {
+  // By full path, so nothing else on PATH can stand in for it.
+  return execFileSync("/usr/bin/git", ["-C", dir, "-c", "core.quotePath=false", ...args], {
     encoding: "utf8",
     env: gitEnv(),
     maxBuffer: MAX_BYTES,

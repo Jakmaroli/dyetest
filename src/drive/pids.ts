@@ -29,7 +29,7 @@ export function isOurs(pid: number, token: string, proc = "/proc"): boolean {
     if (existsSync(proc)) {
       return readFileSync(`${proc}/${pid}/environ`, "utf8").split("\0").includes(mark);
     }
-    const shown = execFileSync("ps", ["eww", "-o", "command=", "-p", String(pid)]);
+    const shown = execFileSync("/bin/ps", ["eww", "-o", "command=", "-p", String(pid)]);
     return shown.toString().split(/\s+/).includes(mark);
   } catch {
     return false;

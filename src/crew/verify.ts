@@ -52,7 +52,9 @@ function countProblems(dir: string, entries: LogEntry[]): string[] {
 
   const saved = tally(results.map((result) => `${keyOf(result)} ${result.status}`));
   const logged = tally(ends.map(({ key, event }) => `${key} ${event}`));
-  const names = [...new Set([...saved.keys(), ...logged.keys()])].sort();
+  const names = [...new Set([...saved.keys(), ...logged.keys()])].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const wrong = names
     .filter((name) => saved.get(name) !== logged.get(name))
     .map((name) => `${name}: ${saved.get(name) ?? 0} saved, ${logged.get(name) ?? 0} logged`);
