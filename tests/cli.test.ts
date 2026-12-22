@@ -39,6 +39,16 @@ describe("run", () => {
     expect(lines[0]).toContain(message);
   });
 
+  it("fails the plug test when its night cannot run", async () => {
+    vi.stubEnv("BOLDIDI_DIR", join(dir, "nowhere"));
+    const { code, lines } = await call(["plug-test", "--runs-dir", dir]);
+    expect(code).toBe(1);
+    expect(lines).toEqual(["The night saved 0 cases and stopped before 5"]);
+    expect((await call(["plug-test", "--runs-dir", dir, "--name", "."])).lines[0]).toContain(
+      "already exists",
+    );
+  }, 30_000);
+
   it("runs a night and then verifies its log", async () => {
     vi.stubEnv("BOLDIDI_DIR", dir);
     const where = ["--name", "a", "--runs-dir", dir, "--work-dir", dir];

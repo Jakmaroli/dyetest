@@ -1,8 +1,10 @@
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { runNight, type NightOptions } from "./crew/night.ts";
+import { plugTest } from "./crew/plug.ts";
 import { verifyLog } from "./crew/verify.ts";
 import { ROOT } from "./drive/target.ts";
 
@@ -20,9 +22,13 @@ const OPTIONS = {
 
 type Print = (line: string) => void;
 
-function read(args: string[]) {
+/** The plug test's night: one job of quick cases, a few of which are saved before the kill. */
+const PLUG_JOB = "boldidi.visit_confirm.llm_down";
+const PLUG_KILL_AT = 5;
+
+function read(args: string[], defaultName?: string) {
   const { values } = parseArgs({ args, options: OPTIONS });
-  const { name } = values;
+  const name = values.name ?? defaultName;
   if (!name) throw new Error("Say which night with --name");
   const hours = values.hours === undefined ? undefined : Number(values.hours);
   if (hours !== undefined && !(hours >= 0)) throw new Error("--hours must be a number");
@@ -55,8 +61,35 @@ function verify(args: string[], print: Print): number {
   return problems.length === 0 ? 0 : 1;
 }
 
+/** One process, so kill -9 stops the night itself and not a wrapper around it. */
+function startNight(args: string[]) {
+  const cli = fileURLToPath(import.meta.url);
+  const node = ["--import", "tsx", cli, "night", ...args];
+  return spawn(process.execPath, node, { cwd: ROOT, stdio: "inherit" });
+}
+
+async function plug(args: string[], print: Print): Promise<number> {
+  const given = read(args, `plug-${Date.now()}`);
+  const { name, targets, only = PLUG_JOB } = given;
+  // Its own folder under work/: a test is not one of the nights in runs/.
+  const runsDir = given["runs-dir"] ?? join(ROOT, "work", "plug");
+  const workDir = given["work-dir"] ?? join(runsDir, "cases");
+  const dir = join(runsDir, name);
+  if (existsSync(dir)) throw new Error(`${dir} already exists. The plug test needs a new night.`);
+  const night = ["--name", name, "--targets", targets, "--only", only];
+  const start = () => startNight([...night, "--runs-dir", runsDir, "--work-dir", workDir]);
+
+  const { rows, problems } = await plugTest({ dir, start, killAt: PLUG_KILL_AT });
+  print(`Night: ${dir}`);
+  for (const [label, count] of rows) print(`${label.padEnd(36)}${String(count).padStart(5)}`);
+  for (const problem of problems) print(problem);
+  print(problems.length === 0 ? "plug-test passed" : "plug-test FAILED");
+  return problems.length === 0 ? 0 : 1;
+}
+
 const COMMANDS: Record<string, (args: string[], print: Print) => number | Promise<number>> = {
   night,
+  "plug-test": plug,
   "verify-log": verify,
 };
 
