@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runNight, type NightOptions } from "../../src/crew/night.ts";
 import { nightPaths, readResults } from "../../src/crew/records.ts";
 import { verifyLog } from "../../src/crew/verify.ts";
@@ -105,31 +105,43 @@ describe("runNight", () => {
     expect(messages(dir).filter((line) => line.includes("case=1/2 clean"))).toHaveLength(1);
   });
 
+  /** A clock that only a case moves past the hour, however slow this machine is. */
+  function movableClock() {
+    const real = Date.now.bind(Date);
+    let ahead = 0;
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => real() + ahead);
+    return { pass: () => (ahead = 3_600_000), restore: () => spy.mockRestore() };
+  }
+
   it("starts further passes with new dye until the time is up", async () => {
     let calls = 0;
+    const clock = movableClock();
     await night({
       only: "boldidi.signup.none",
-      hours: 100 / 3_600_000,
-      runCase: async (_pack, caseId) => {
+      hours: 1,
+      runCase: (_pack, caseId) => {
         ran.push(caseId);
-        if (++calls === 3) await sleep(150);
-        return result(caseId);
+        if (++calls === 3) clock.pass();
+        return Promise.resolve(result(caseId));
       },
     });
+    clock.restore();
     expect(ran).toContain("boldidi.signup.none.english.en~2");
     expect(ran.length % 2).toBe(0);
     expect(messages(dir)).toContain("[night] pass=2 with new dye");
   });
 
   it("stops at the end of the current job once the time is up, after pass 1", async () => {
+    const clock = movableClock();
     await night({
-      hours: 100 / 3_600_000,
-      runCase: async (_pack, caseId) => {
+      hours: 1,
+      runCase: (_pack, caseId) => {
         ran.push(caseId);
-        if (caseId.endsWith("~2")) await sleep(150);
-        return result(caseId);
+        if (caseId.endsWith("~2")) clock.pass();
+        return Promise.resolve(result(caseId));
       },
     });
+    clock.restore();
     // Pass 1 has six cases; pass 2 runs only the two cases of its first job.
     expect(ran).toHaveLength(8);
     expect(messages(dir)).toContain("[night] time is up: pass=2 stops with jobs not run=2");
