@@ -73,11 +73,13 @@ describe("runCase with the fake app", () => {
   ])("allows the clip of a saved draft in %s", async (job) => {
     const result = await run(`boldidi.${job}.english.en`);
     expect(result).toMatchObject({ status: "clean", hits: [] });
+    expect(result.draftClip).toMatch(/^data\/audio\/.+\.wav$/);
   });
 
   it("is clean when nothing is where it should not be", async () => {
     const result = await run("boldidi.visit_confirm.none.english.en");
     expect(result).toMatchObject({ status: "clean", hits: [], httpStatus: [200, 200, 200] });
+    expect(result.draftClip).toBeUndefined();
   });
 
   it("never lets the app write in the target's folder, given a relative work folder", async () => {

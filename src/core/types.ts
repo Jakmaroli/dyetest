@@ -65,6 +65,8 @@ export interface CaseResult {
   hits: Hit[];
   httpStatus: number[];
   error?: string;
+  /** The recording a draft nobody confirmed still keeps. Allowed, so not a hit. */
+  draftClip?: string;
 }
 
 /** What the Detective sees of one leak: the same failure, place and file again. */

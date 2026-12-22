@@ -95,6 +95,7 @@ export async function runCase(
   let hits: Hit[] = [];
   let error: string | undefined;
   let draftSaved = false;
+  let draftClip: string | undefined;
   const saved = () => {
     draftSaved = true;
   };
@@ -111,6 +112,8 @@ export async function runCase(
     const found = await searchCase(dye, dir, await capture(pack, dir));
     const { flow: name, failure } = parts;
     hits = findLeaks(found, pack.policy, { flow: name, failure, saved: draftSaved });
+    const isClip = ({ field, place }: Hit) => field === "clip" && place === "files";
+    if (draftSaved && !hits.some(isClip)) draftClip = found.find(isClip)?.where;
   } catch (failed) {
     error ??= message(failed);
   }
@@ -125,5 +128,6 @@ export async function runCase(
     hits,
     httpStatus: statuses,
     ...(error === undefined ? {} : { error }),
+    ...(draftClip === undefined ? {} : { draftClip }),
   };
 }
