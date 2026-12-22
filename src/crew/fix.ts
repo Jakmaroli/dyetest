@@ -52,15 +52,19 @@ async function attempt(context: FixContext, leak: Leak, number: number): Promise
   const test = testCommand(pack, repo).join(" ");
   await writeFile(join(folder, "brief.md"), writeBrief(pack, leak, results, test));
   const sessions = join(nightPaths(dir).fixes, "subagents.json");
-  const failed = await runTirion({ leak: leak.id, tree, attempt: folder, sessions, env });
+  const run = { leak: leak.id, tree, attempt: folder, sessions, env };
+  const { stopped, unfinished } = await runTirion(run);
   // Committed even after a failure, so what it did is saved and can be read.
   commitAll(tree, `Fix data leak ${leak.id}`);
   await writeFile(join(folder, "diff.patch"), patch(tree, base));
-  if (failed) return { pass: false, reasons: [failed], casesRun: 0 };
+  if (stopped) return { pass: false, reasons: [stopped], casesRun: 0 };
 
   const runFixed: RunCase = (caseId) => runIn(tree, caseId);
   const runOriginal: RunCase = (caseId) => runIn(repo, caseId);
-  return gate({ leak, pack, tree, base, results, runFixed, runOriginal, programDir: repo });
+  const input = { leak, pack, tree, base, results, runFixed, runOriginal, programDir: repo };
+  const verdict = await gate(input);
+  if (verdict.pass || !unfinished) return verdict;
+  return { ...verdict, reasons: [unfinished, ...verdict.reasons] };
 }
 
 /** The files of the latest attempt, where the report looks for them. */

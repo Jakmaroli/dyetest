@@ -99,6 +99,19 @@ describe("runFixes", () => {
     expect(byPlace(leaks, "files").state).toBe("proven");
   });
 
+  it("lets the gate judge a run that Tirion calls incomplete", async () => {
+    const incomplete = { exit: 1, result: { exit_classification: "incomplete" } };
+    target = await fakeTarget([
+      { ...FIX_LOG, ...incomplete },
+      { ...incomplete, when: "data/audio", stderr: "a check still fails" },
+    ]);
+    const { leaks } = await runFixes(target.options);
+    expect(byPlace(leaks, "log").state).toBe("proven");
+    expect(byPlace(leaks, "files").reason).toBe(
+      "Tirion exited 1 (incomplete): a check still fails; The diff is empty",
+    );
+  });
+
   it("marks the leak needs-human when Tirion cannot be started", async () => {
     target = await fakeTarget([]);
     const env = { ...target.options.env, PATH: "/usr/bin:/bin", HOME: target.root };

@@ -51,20 +51,27 @@ async function resultFile(path: string): Promise<ResultFile | undefined> {
   }
 }
 
-/** Why the run cannot be used, or nothing if it finished. */
-function failure(code: number, result: ResultFile | undefined, stderr: string): string | undefined {
-  if (code === 0 && result) return undefined;
-  if (code === 0) return "Tirion saved no result";
+export interface Outcome {
+  /** Why there is nothing to judge. */
+  stopped?: string;
+  /** Tirion says it did not finish. What it changed still goes to the gate. */
+  unfinished?: string;
+}
+
+/** Tirion's own verdict never proves or refuses a fix. It can only say the run broke. */
+function outcome(code: number, result: ResultFile | undefined, stderr: string): Outcome {
+  if (code === 0) return result ? {} : { stopped: "Tirion saved no result" };
   const kind = result?.exit_classification ?? "no result";
   const said = result?.error ? JSON.stringify(result.error) : stderr.trim().slice(-300);
-  return `Tirion exited ${code} (${kind}): ${said.slice(0, 300)}`;
+  const why = `Tirion exited ${code} (${kind}): ${said.slice(0, 300)}`;
+  return kind === "incomplete" ? { unfinished: why } : { stopped: why };
 }
 
 /**
  * Runs one attempt. A usage limit, a model outage or anything else that stops Tirion
  * comes back as the reason, never as an error that would stop the night.
  */
-export async function runTirion(run: TirionRun): Promise<string | undefined> {
+export async function runTirion(run: TirionRun): Promise<Outcome> {
   const { leak, tree, attempt, sessions } = run;
   const result = join(attempt, "tirion-result.json");
   await rm(result, { force: true });
@@ -89,8 +96,8 @@ export async function runTirion(run: TirionRun): Promise<string | undefined> {
     const { id } = await supervisor.start({ task, profile, sandbox, stdin: "" });
     const session = await supervisor.wait(id);
     const done = session.result;
-    if (!done) return `Tirion did not run: ${session.error ?? session.status}`;
-    return failure(done.exitCode, await resultFile(result), done.stderr);
+    if (!done) return { stopped: `Tirion did not run: ${session.error ?? session.status}` };
+    return outcome(done.exitCode, await resultFile(result), done.stderr);
   } finally {
     supervisor.dispose();
     await sandbox.dispose();
