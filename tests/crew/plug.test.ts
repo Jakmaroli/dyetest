@@ -62,6 +62,7 @@ const evidence: Evidence = {
   after: [entry(2), entry(3)],
   savedBefore: ["a"],
   savedAfter: ["a", "b", "c"],
+  errors: 0,
   exitCode: 0,
 };
 
@@ -90,9 +91,11 @@ describe("judge", () => {
   it("fails on a result saved twice, a missing one and a failed restart", () => {
     const savedAfter = ["a", "b", "b"];
     const after = [entry(1, "t.f.none~2"), entry(9)];
-    expect(judge({ ...evidence, after, savedAfter, exitCode: 1 }).problems).toEqual([
+    const failed = { ...evidence, after, savedAfter, errors: 2, exitCode: 1 };
+    expect(judge(failed).problems).toEqual([
       "1 finished cases ran twice",
       "2 of 3 cases have a result",
+      "2 cases ended in an error",
       "The restarted night exited with 1",
     ]);
   });

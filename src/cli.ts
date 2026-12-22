@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { runNight, type NightOptions } from "./crew/night.ts";
 import { plugTest } from "./crew/plug.ts";
+import { readResults } from "./crew/records.ts";
 import { verifyLog } from "./crew/verify.ts";
 import { ROOT } from "./drive/target.ts";
 
@@ -49,7 +50,10 @@ async function night(args: string[], print: Print): Promise<number> {
     env: process.env,
   };
   const failed = await runNight(options);
-  print(`Night ${name}: ${failed} jobs failed. Log: ${join(runsDir, name, "night-shift.log")}`);
+  const dir = join(runsDir, name);
+  const errors = readResults(dir).filter(({ status }) => status === "error").length;
+  const log = join(dir, "night-shift.log");
+  print(`Night ${name}: ${failed} jobs failed, ${errors} cases ended in an error. Log: ${log}`);
   return failed === 0 ? 0 : 1;
 }
 

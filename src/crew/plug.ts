@@ -25,6 +25,8 @@ export interface Evidence {
   after: LogEntry[];
   savedBefore: string[];
   savedAfter: string[];
+  /** Cases that could not finish. */
+  errors: number;
   /** The exit code of the restarted night. */
   exitCode: number | null;
 }
@@ -45,7 +47,8 @@ function started(plan: Plan, entries: LogEntry[]): string[] {
     });
 }
 
-export function judge({ plan, before, after, savedBefore, savedAfter, exitCode }: Evidence) {
+export function judge(evidence: Evidence): Verdict {
+  const { plan, before, after, savedBefore, savedAfter, errors, exitCode } = evidence;
   const first = new Set(started(plan, before));
   const second = started(plan, after);
   const repeated = second.filter((caseId) => first.has(caseId));
@@ -59,6 +62,8 @@ export function judge({ plan, before, after, savedBefore, savedAfter, exitCode }
     ...(twice > 0 ? [`${twice} finished cases ran twice`] : []),
     ...(repeated.length > 1 ? [`${repeated.length} cases were started twice`] : []),
     ...(saved === planned ? [] : [`${saved} of ${planned} cases have a result`]),
+    // A night that cannot run its cases proves nothing about resuming them.
+    ...(errors > 0 ? [`${errors} cases ended in an error`] : []),
     ...(exitCode === 0 ? [] : [`The restarted night exited with ${String(exitCode)}`]),
   ];
   const rows: Verdict["rows"] = [
@@ -103,12 +108,14 @@ export async function plugTest(options: PlugOptions): Promise<Verdict> {
   const before = readLog(paths.log);
   const savedBefore = readResults(options.dir).map(({ caseId }) => caseId);
   const exitCode = await ended(options.start());
+  const results = readResults(options.dir);
   return judge({
     plan: JSON.parse(await readFile(paths.plan, "utf8")) as Plan,
     before,
     after: readLog(paths.log).slice(before.length),
     savedBefore,
-    savedAfter: readResults(options.dir).map(({ caseId }) => caseId),
+    savedAfter: results.map(({ caseId }) => caseId),
+    errors: results.filter(({ status }) => status === "error").length,
     exitCode,
   });
 }
