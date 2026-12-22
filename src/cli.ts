@@ -10,6 +10,7 @@ import { runFixes } from "./crew/fixes.ts";
 import { runNight, type NightOptions } from "./crew/night.ts";
 import { plugTest } from "./crew/plug.ts";
 import { readResults } from "./crew/records.ts";
+import { writeReport } from "./crew/report.ts";
 import { verifyLog } from "./crew/verify.ts";
 import { ROOT } from "./drive/target.ts";
 
@@ -88,6 +89,14 @@ async function one(args: string[], print: Print): Promise<number> {
   return fixOne({ name, runsDir, workDir, env: process.env }, leak, print);
 }
 
+async function report(args: string[], print: Print): Promise<number> {
+  const { name, runsDir } = read(args);
+  const { html, markdown } = await writeReport(join(runsDir, name));
+  print(`Report: ${html}`);
+  print(`Markdown: ${markdown}`);
+  return 0;
+}
+
 /** One process, so kill -9 stops the night itself and not a wrapper around it. */
 function startNight(args: string[]) {
   const cli = fileURLToPath(import.meta.url);
@@ -119,6 +128,7 @@ const COMMANDS: Record<string, (args: string[], print: Print) => number | Promis
   "plug-test": plug,
   "verify-log": verify,
   "fix-one": one,
+  report,
 };
 
 /** Returns the exit code. */

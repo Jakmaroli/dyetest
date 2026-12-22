@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,8 +21,18 @@ async function call(args: string[]) {
 }
 
 describe("run", () => {
-  it("says report is not built", async () => {
-    expect(await call(["report"])).toEqual({ code: 1, lines: ["report: not built yet"] });
+  it("writes a night's report, or says there is no night", async () => {
+    const where = ["--name", "a", "--runs-dir", dir];
+    expect((await call(["report", ...where])).lines[0]).toContain("No night in");
+    await mkdir(join(dir, "a"));
+    await writeFile(join(dir, "a", "night-shift.log"), "");
+    expect(await call(["report", ...where])).toEqual({
+      code: 0,
+      lines: [
+        `Report: ${join(dir, "a", "report.html")}`,
+        `Markdown: ${join(dir, "a", "report.md")}`,
+      ],
+    });
   });
 
   it("handles a missing or unknown command", async () => {
@@ -51,7 +61,7 @@ describe("run", () => {
     );
   }, 30_000);
 
-  it.each(["night", "plug-test", "verify-log", "fix-one"])(
+  it.each(["night", "plug-test", "verify-log", "fix-one", "report"])(
     "%s refuses names and folders that lead elsewhere",
     async (command) => {
       // Far enough up to leave DyeTest and the temporary folder, wherever they are.
