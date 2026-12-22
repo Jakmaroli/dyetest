@@ -107,7 +107,25 @@ async function nightJob(night: Night, job: Job, pass: number): Promise<void> {
   }
 }
 
-/** Passes until the time is up. A pass that was started is always finished. */
+/**
+ * Runs one pass. The first always runs whole. In a later one, once the time is up no
+ * new job starts; a job already started is finished. Returns false if any was left.
+ */
+async function runPass(night: Night, pass: number): Promise<boolean> {
+  const { dir, plan } = night;
+  let skipped = 0;
+  night.left = plan.jobs.length;
+  for (const job of plan.jobs) {
+    const late = pass > 1 && Date.now() >= night.deadline;
+    if (late && !startedBefore(dir, [passId(job.id, pass)])) skipped += 1;
+    else await nightJob(night, job, pass);
+    night.left -= 1;
+  }
+  if (skipped > 0) log(dir, `time is up: pass=${pass} stops with jobs not run=${skipped}`);
+  return skipped === 0;
+}
+
+/** Passes until the time is up. */
 async function runPasses(night: Night): Promise<number> {
   const { dir, plan } = night;
   for (let pass = 1; ; pass++) {
@@ -117,11 +135,7 @@ async function runPasses(night: Night): Promise<number> {
     if (pass > 1) log(dir, `pass=${pass} with new dye`);
     const before = done(dir);
     const failedBefore = night.failed;
-    night.left = keys.length;
-    for (const job of plan.jobs) {
-      await nightJob(night, job, pass);
-      night.left -= 1;
-    }
+    if (!(await runPass(night, pass))) return pass;
     // Repeating a pass that could not run anything would only spin.
     if (night.failed > failedBefore && done(dir) === before) return pass;
   }

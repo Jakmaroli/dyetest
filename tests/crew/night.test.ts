@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runNight, type NightOptions } from "../../src/crew/night.ts";
 import { nightPaths, readResults } from "../../src/crew/records.ts";
+import { verifyLog } from "../../src/crew/verify.ts";
 import type { CaseResult } from "../../src/core/types.ts";
 import { messages, nightPack } from "./night-pack.ts";
 
@@ -118,6 +119,28 @@ describe("runNight", () => {
     expect(ran).toContain("boldidi.signup.none.english.en~2");
     expect(ran.length % 2).toBe(0);
     expect(messages(dir)).toContain("[night] pass=2 with new dye");
+  });
+
+  it("stops at the end of the current job once the time is up, after pass 1", async () => {
+    await night({
+      hours: 100 / 3_600_000,
+      runCase: async (_pack, caseId) => {
+        ran.push(caseId);
+        if (caseId.endsWith("~2")) await sleep(150);
+        return result(caseId);
+      },
+    });
+    // Pass 1 has six cases; pass 2 runs only the two cases of its first job.
+    expect(ran).toHaveLength(8);
+    expect(messages(dir)).toContain("[night] time is up: pass=2 stops with jobs not run=2");
+    expect(messages(dir).at(-1)).toBe("[night] done cases=8 passes=2 jobs failed=0");
+    expect(verifyLog(dir, 0)).toEqual([]);
+  });
+
+  it("runs the whole first pass even when the time is already up", async () => {
+    await night({ hours: 0 });
+    expect(ran).toHaveLength(6);
+    expect(messages(dir).join()).not.toContain("time is up");
   });
 
   it("stops instead of spinning when a pass can run nothing", async () => {
