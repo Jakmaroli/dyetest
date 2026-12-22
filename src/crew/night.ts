@@ -9,6 +9,7 @@ import { loadTarget, type TargetPack } from "../drive/target.ts";
 import { jobState, runJob } from "./job.ts";
 import { buildPlan, loadOrMakePlan, passId, type Job, type Plan } from "./plan.ts";
 import { keyOf, nightPaths, readResults } from "./records.ts";
+import { writeReport } from "./report.ts";
 
 const ALIVE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -159,6 +160,15 @@ async function runPasses(night: Night): Promise<number> {
   }
 }
 
+/** A report that cannot be written is logged. It never changes how the night ends. */
+async function nightReport(dir: string): Promise<void> {
+  try {
+    await writeReport(dir);
+  } catch (error) {
+    log(dir, `report FAILED ${reason(error)}`);
+  }
+}
+
 /** Returns how many jobs failed. */
 export async function runNight(options: NightOptions): Promise<number> {
   const night = await openNight(options);
@@ -171,5 +181,6 @@ export async function runNight(options: NightOptions): Promise<number> {
     return night.failed;
   } finally {
     clearInterval(alive);
+    await nightReport(night.dir);
   }
 }
