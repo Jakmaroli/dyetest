@@ -143,6 +143,37 @@ describe("runNight", () => {
     expect(messages(dir).join()).not.toContain("time is up");
   });
 
+  it("fixes after the first pass, and runs later passes on the fixed code", async () => {
+    const seen: string[] = [];
+    let calls = 0;
+    await night({
+      only: "boldidi.signup.none",
+      hours: 100 / 3_600_000,
+      fix: () => {
+        seen.push("fix");
+        return Promise.resolve({ boldidi: "/fixed", other: "/x" });
+      },
+      runCase: async (_pack, caseId, { codeDir, programDir }) => {
+        seen.push(`${codeDir === "/fixed" ? "fixed" : "original"} ${String(!!programDir)}`);
+        if (++calls === 3) await sleep(150);
+        return result(caseId);
+      },
+    });
+    expect(seen).toEqual([
+      "original false",
+      "original false",
+      "fix",
+      "fixed true",
+      "fixed true",
+    ]);
+  });
+
+  it("carries on with the code as it was when the fixes cannot be made", async () => {
+    await night({ hours: 0, fix: () => Promise.reject(new Error("no git")) });
+    expect(messages(dir)).toContain("[night] fixes FAILED no git");
+    expect(ran).toHaveLength(6);
+  });
+
   it("stops instead of spinning when a pass can run nothing", async () => {
     const failed = await night({ hours: 1, runCase: () => Promise.reject(new Error("no")) });
     expect(failed).toBe(3);

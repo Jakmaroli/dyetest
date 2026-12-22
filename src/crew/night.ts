@@ -25,6 +25,8 @@ export interface NightOptions {
   load?: (name: string) => Promise<TargetPack>;
   runCase?: (pack: TargetPack, caseId: string, options: CaseOptions) => Promise<CaseResult>;
   aliveMs?: number;
+  /** Fixes what pass 1 found. Returns, by target, the code with the proven fixes in. */
+  fix?: () => Promise<Record<string, string>>;
 }
 
 interface Night {
@@ -33,6 +35,8 @@ interface Night {
   restart: boolean;
   deadline: number;
   run: (job: Job, caseId: string) => Promise<CaseResult>;
+  /** Fixes what pass 1 found, and runs later cases on the fixed code. */
+  fix: () => Promise<void>;
   /** Jobs still to run in this pass. */
   left: number;
   failed: number;
@@ -43,9 +47,9 @@ const log = (dir: string, message: string) => logEvent(nightPaths(dir).log, "nig
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Finds each target's code before anything runs, so a wrong path fails at once. */
-async function caseRunner(options: NightOptions, plan: Plan, dir: string): Promise<Night["run"]> {
+async function caseRunner(options: NightOptions, plan: Plan, dir: string) {
   const load = options.load ?? loadTarget;
-  const targets = new Map<string, { pack: TargetPack; codeDir: string }>();
+  const targets = new Map<string, { pack: TargetPack; codeDir: string; programDir?: string }>();
   for (const name of plan.targets) {
     const pack = await load(name);
     const codeDir = options.env[pack.codeDirEnv];
@@ -56,12 +60,25 @@ async function caseRunner(options: NightOptions, plan: Plan, dir: string): Promi
   }
   const workDir = join(options.workDir, options.name);
   const pidFile = nightPaths(dir).app;
-  return (job, caseId) => {
+  const run: Night["run"] = (job, caseId) => {
     const target = targets.get(job.target);
     if (!target) throw new Error(`The plan has no target ${job.target}`);
-    const { pack, codeDir } = target;
-    return (options.runCase ?? runCase)(pack, caseId, { codeDir, workDir, pidFile });
+    const { pack, ...code } = target;
+    return (options.runCase ?? runCase)(pack, caseId, { ...code, workDir, pidFile });
   };
+  // A fix that cannot be made leaves the code as it was. The night goes on.
+  const fix = async () => {
+    if (!options.fix) return;
+    try {
+      for (const [name, fixed] of Object.entries(await options.fix())) {
+        const target = targets.get(name);
+        if (target) targets.set(name, { ...target, programDir: target.codeDir, codeDir: fixed });
+      }
+    } catch (error) {
+      log(dir, `fixes FAILED ${reason(error)}`);
+    }
+  };
+  return { run, fix };
 }
 
 /** Stops what a killed run left, writes the start line and reads or makes the plan. */
@@ -80,8 +97,8 @@ async function openNight(options: NightOptions): Promise<Night> {
     buildPlan(await Promise.all(options.targets.map((name) => load(name))), options.only),
   );
   const deadline = Date.now() + options.hours * HOUR_MS;
-  const run = await caseRunner(options, plan, dir);
-  return { dir, plan, restart, deadline, run, left: 0, failed: 0 };
+  const code = await caseRunner(options, plan, dir);
+  return { dir, plan, restart, deadline, ...code, left: 0, failed: 0 };
 }
 
 function startedBefore(dir: string, keys: string[]): boolean {
@@ -136,6 +153,8 @@ async function runPasses(night: Night): Promise<number> {
     const before = done(dir);
     const failedBefore = night.failed;
     if (!(await runPass(night, pass))) return pass;
+    // Fixes come between the first pass and the next, however late it is.
+    if (pass === 1) await night.fix();
     // Repeating a pass that could not run anything would only spin.
     if (night.failed > failedBefore && done(dir) === before) return pass;
   }

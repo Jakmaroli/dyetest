@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { fixOne } from "./crew/fix-one.ts";
+import { runFixes } from "./crew/fixes.ts";
 import { runNight, type NightOptions } from "./crew/night.ts";
 import { plugTest } from "./crew/plug.ts";
 import { readResults } from "./crew/records.ts";
@@ -19,6 +21,8 @@ const OPTIONS = {
   hours: { type: "string" },
   "runs-dir": { type: "string" },
   "work-dir": { type: "string" },
+  leak: { type: "string" },
+  "no-fix": { type: "boolean" },
 } as const;
 
 type Print = (line: string) => void;
@@ -39,8 +43,12 @@ function read(args: string[], defaultName?: string) {
 }
 
 async function night(args: string[], print: Print): Promise<number> {
-  const { name, targets, only, hours = 0, runsDir, workDir } = read(args);
+  const given = read(args);
+  const { name, targets, only, hours = 0, runsDir, workDir } = given;
+  const fixing = { name, runsDir, workDir, env: process.env };
+  const fix = async () => (await runFixes(fixing)).codeDirs;
   const options: NightOptions = {
+    ...(given["no-fix"] ? {} : { fix }),
     name,
     targets: targets.split(","),
     only,
@@ -65,6 +73,12 @@ function verify(args: string[], print: Print): number {
   return problems.length === 0 ? 0 : 1;
 }
 
+async function one(args: string[], print: Print): Promise<number> {
+  const { name, leak, runsDir, workDir } = read(args);
+  if (!leak) throw new Error("Say which leak with --leak");
+  return fixOne({ name, runsDir, workDir, env: process.env }, leak, print);
+}
+
 /** One process, so kill -9 stops the night itself and not a wrapper around it. */
 function startNight(args: string[]) {
   const cli = fileURLToPath(import.meta.url);
@@ -80,7 +94,7 @@ async function plug(args: string[], print: Print): Promise<number> {
   const workDir = given["work-dir"] ?? join(runsDir, "cases");
   const dir = join(runsDir, name);
   if (existsSync(dir)) throw new Error(`${dir} already exists. The plug test needs a new night.`);
-  const night = ["--name", name, "--targets", targets, "--only", only];
+  const night = ["--name", name, "--targets", targets, "--only", only, "--no-fix"];
   const start = () => startNight([...night, "--runs-dir", runsDir, "--work-dir", workDir]);
 
   const { rows, problems } = await plugTest({ dir, start, killAt: PLUG_KILL_AT });
@@ -95,6 +109,7 @@ const COMMANDS: Record<string, (args: string[], print: Print) => number | Promis
   night,
   "plug-test": plug,
   "verify-log": verify,
+  "fix-one": one,
 };
 
 /** Returns the exit code. */

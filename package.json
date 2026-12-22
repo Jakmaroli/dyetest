@@ -16,7 +16,8 @@
     "night": "tsx src/cli.ts night",
     "plug-test": "tsx src/cli.ts plug-test",
     "report": "tsx src/cli.ts report",
-    "verify-log": "tsx src/cli.ts verify-log"
+    "verify-log": "tsx src/cli.ts verify-log",
+    "fix-one": "tsx src/cli.ts fix-one"
   },
   "dependencies": {
     "@future-agi/omega-core": "^1.9.0",

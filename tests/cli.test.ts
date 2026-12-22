@@ -49,6 +49,15 @@ describe("run", () => {
     );
   }, 30_000);
 
+  it("explains what fix-one needs", async () => {
+    expect((await call(["fix-one", "--name", "a"])).lines).toEqual([
+      "Say which leak with --leak",
+    ]);
+    const none = await call(["fix-one", "--name", "a", "--leak", "x", "--runs-dir", dir]);
+    expect(none.code).toBe(1);
+    expect(none.lines[0]).toContain("No night has saved cases");
+  });
+
   it("runs a night and then verifies its log", async () => {
     vi.stubEnv("BOLDIDI_DIR", dir);
     const where = ["--name", "a", "--runs-dir", dir, "--work-dir", dir];
