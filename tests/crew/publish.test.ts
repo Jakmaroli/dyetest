@@ -140,7 +140,7 @@ describe("publishing a fix", () => {
     const limit = { exit: 1, result: { error: "You have hit your usage limit" } };
     target = await publishingTarget([limit], { gates: ["OK"] });
     const leak = await only();
-    expect(leak.reason).toContain("usage limit");
+    expect(leak.waiting).toContain("usage limit");
     expect(await target.seen()).toHaveLength(1);
     expect(branches()).toBe("main");
   });

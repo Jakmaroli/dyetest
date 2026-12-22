@@ -17,7 +17,8 @@ export async function fixOne(
   const { leaks } = await runFixes(options, id);
   const leak = leaks.find((one) => one.id === id);
   print(`${id}: ${leak?.state ?? "unknown"}`);
-  if (leak?.reason) print(`Why: ${leak.reason}`);
+  const why = leak?.reason ?? leak?.waiting;
+  if (why) print(`Why: ${why}`);
   if (leak?.pr) print(`Pull request: ${leak.pr}`);
   const diff = join(nightPaths(dir).fix(id), "diff.patch");
   if (existsSync(diff)) print(`Diff: ${diff}`);

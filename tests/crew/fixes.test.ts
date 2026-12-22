@@ -80,11 +80,6 @@ describe("runFixes", () => {
 
   it.each<[string, Step, string]>([
     [
-      "a usage limit",
-      { exit: 1, result: { exit_classification: "provider_error", error: "usage limit" } },
-      'Tirion exited 1 (provider_error): "usage limit"',
-    ],
-    [
       "a model outage",
       { exit: 75, result: { exit_classification: "connection_lost" }, stderr: "no route" },
       "Tirion exited 75 (connection_lost): no route",

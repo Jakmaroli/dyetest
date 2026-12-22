@@ -64,6 +64,7 @@ function laterPasses(leak: Leak, results: CaseResult[]): string[] {
 }
 
 function afterFix(leak: Leak, attempts: Attempt[]): string {
+  if (leak.waiting !== undefined) return "It is waiting for a usage limit to pass.";
   if (leak.state === "found") return "No fix has been tried.";
   if (leak.state === "fixing") return "A fix was being made when the log ends.";
   if (leak.state === "needs-human") return "There is no proven fix, so there is no after.";

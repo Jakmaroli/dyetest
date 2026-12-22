@@ -89,6 +89,8 @@ export interface Leak {
   example: Hit;
   state: "found" | "fixing" | "proven" | "needs-human";
   reason?: string;
+  /** Set while it waits for a usage limit to pass: what Tirion said. */
+  waiting?: string;
   /** The draft pull request with the fix. */
   pr?: string;
 }

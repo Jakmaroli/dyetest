@@ -13,6 +13,7 @@ import { branchOf, fixLeak, type FixContext } from "./fix.ts";
 import { nightPaths, readResults } from "./records.ts";
 import type { SonarOptions } from "./sonar.ts";
 import { saveLeaks, triage } from "./triage.ts";
+import { pause, resumed } from "./waiting.ts";
 import { freshWorktree, head, mergeEach, treesRoot } from "./worktree.ts";
 
 export interface FixOptions {
@@ -98,19 +99,25 @@ export async function runFixes(options: FixOptions, only?: string): Promise<Fixe
     throw new Error(`No leak ${only}. The leaks are: ${leaks.map(({ id }) => id).join(", ")}`);
   }
   const targets = await targetsOf(options, dir, [...new Set(leaks.map((l) => l.target))]);
+  const wanted = (leak: Leak) => {
+    if (only === undefined) return leak.state === "found" || leak.state === "fixing";
+    const target = targets.get(leak.target);
+    const published = leak.pr !== undefined || !(target && publishes(target.pack));
+    return leak.id === only && !(leak.state === "proven" && published);
+  };
+  resumed(dir, leaks.filter(wanted));
   for (const [index, leak] of leaks.entries()) {
     const target = targets.get(leak.target);
-    if (!target) continue;
-    const settled = leak.state === "proven" && (leak.pr !== undefined || !publishes(target.pack));
-    const wanted =
-      only === undefined
-        ? leak.state === "found" || leak.state === "fixing"
-        : leak.id === only && !settled;
-    if (!wanted) continue;
-    await fixLeak(contextFor(options, dir, target), leak, async (changed) => {
+    if (!target || !wanted(leak)) continue;
+    const fixed = await fixLeak(contextFor(options, dir, target), leak, async (changed) => {
       leaks[index] = changed;
       await saveLeaks(dir, leaks);
     });
+    // Another run now would stop on the same limit.
+    if (fixed.waiting !== undefined) {
+      await pause(dir, leaks, fixed.waiting, only);
+      break;
+    }
   }
   const codeDirs: Record<string, string> = {};
   if (only === undefined) {

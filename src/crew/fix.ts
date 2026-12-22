@@ -24,12 +24,22 @@ async function saved(dir: string, number: number, file: string): Promise<Judged 
 }
 
 /** The last verdict of an earlier attempt, if there is one. */
-async function lastVerdict(dir: string): Promise<Judged | undefined> {
+async function lastVerdict(
+  dir: string,
+  wanted: (verdict: Judged) => boolean = () => true,
+): Promise<Judged | undefined> {
   for (let number = attempts(dir); number > 0; number--) {
     const found = await saved(dir, number, "gate.json");
-    if (found) return found;
+    if (found && wanted(found)) return found;
   }
   return undefined;
+}
+
+/** A run cut off by a usage limit judged nothing, so its try is made again. */
+async function afterLimit(dir: string, stopped: Judged): Promise<Next> {
+  const before = await lastVerdict(dir, ({ stop }) => stop !== "limit");
+  const refused = before && !before.pass ? before.reasons : [];
+  return { try: stopped.try ?? 1, refused };
 }
 
 const retryable = (verdict: Judged) =>
@@ -58,8 +68,9 @@ async function startingPoint(context: FixContext, leak: Leak): Promise<Next> {
   if (local?.pass && (interrupted ? !verdict : verdict?.stop === "publish")) {
     return { ...from(local), publish: local };
   }
-  if (interrupted && verdict && !retryable(verdict)) return { ...from(verdict), done: verdict };
   const last = await lastVerdict(dir);
+  if (last?.stop === "limit") return afterLimit(dir, last);
+  if (interrupted && verdict && !retryable(verdict)) return { ...from(verdict), done: verdict };
   const refused = last && !last.pass ? last.reasons : [];
   const goingOn = interrupted && last && retryable(last);
   return { try: goingOn ? (last.try ?? 1) + 1 : 1, refused };
@@ -93,7 +104,22 @@ async function latest(dir: string): Promise<void> {
   }
 }
 
-/** Takes the leak to proven or needs-human and returns it. `save` keeps each state. */
+/** The leak as the last verdict leaves it. A usage limit decides nothing about it. */
+function decided(leak: Leak, verdict: Judged): Leak {
+  const fixed: Leak = { ...leak };
+  delete fixed.reason;
+  delete fixed.waiting;
+  if (verdict.pr) fixed.pr = verdict.pr;
+  const why = verdict.reasons.join("; ");
+  if (verdict.stop === "limit") return { ...fixed, state: "found", waiting: why };
+  if (verdict.pass) return { ...fixed, state: "proven" };
+  return { ...fixed, state: "needs-human", reason: why };
+}
+
+/**
+ * Takes the leak to proven or needs-human and returns it, or leaves it found and waiting
+ * after a usage limit. `save` keeps each state.
+ */
 export async function fixLeak(
   context: FixContext,
   leak: Leak,
@@ -108,11 +134,10 @@ export async function fixLeak(
     else verdict = judged;
   }
   await latest(nightPaths(context.dir).fix(leak.id));
-  const state = verdict.pass ? "proven" : "needs-human";
-  const fixed: Leak = { ...leak, state, reason: verdict.reasons.join("; ") };
-  if (verdict.pass) delete fixed.reason;
-  if (verdict.pr) fixed.pr = verdict.pr;
+  const fixed = decided(leak, verdict);
   await save(fixed);
-  fixLog(context, leak, `${state}${fixed.reason ? `: ${fixed.reason.slice(0, 200)}` : ""}`);
+  const why = fixed.waiting ?? fixed.reason;
+  const state = fixed.waiting === undefined ? fixed.state : "waiting";
+  fixLog(context, leak, `${state}${why ? `: ${why.slice(0, 200)}` : ""}`);
   return fixed;
 }
