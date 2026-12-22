@@ -1,0 +1,58 @@
+name: boldidi
+# The environment variable that says where the target's code is.
+codeDirEnv: BOLDIDI_DIR
+command: [.venv/bin/python, -m, uvicorn, backend.app.main:app, --host, 127.0.0.1, --port, "{port}"]
+ready: /api/health
+# The database is every file in the data folder whose name starts with this.
+database: boldidi.sqlite3
+# {data} is the case's data folder, {stub} the fake outside services.
+env:
+  SARVAM_API_KEY: fake
+  LLM_API_KEY: fake
+  DATA_DIR: "{data}"
+  SEED_DEMO: "0"
+  SUPERVISOR_CODE: dye-code
+  PYTHONUNBUFFERED: "1"
+  # Never write into the target's folder.
+  PYTHONDONTWRITEBYTECODE: "1"
+  STT_URL: "{stub}/stt"
+  LLM_URL: "{stub}/llm"
+  TTS_URL: "{stub}/tts"
+  # Empty, so a .env in the target cannot point it at a live database.
+  TURSO_DATABASE_URL: ""
+  TURSO_AUTH_TOKEN: ""
+
+flows:
+  - signup
+  - login_wrong_pin
+  - visit_confirm
+  - visit_discard
+  - visit_draft
+  - visit_field
+  - visit_correct
+  - export_register
+  - supervisor_team
+failureFlows: [visit_confirm, visit_discard, visit_draft, visit_field, visit_correct]
+failures: [none, stt_down, stt_timeout, llm_down, llm_timeout, llm_echo, llm_bad_json, tts_timeout]
+shapes: [english, hindi, quotes, long]
+languages: [hi, kn, ta, te, mr, bn, en]
+
+# Where each field is expected. Anywhere else is a leak. `where` is the start of the path.
+allowed:
+  - { field: child, place: database }
+  - { field: mother, place: database }
+  - { field: phone, place: database }
+  - { field: child, place: response }
+  - { field: mother, place: response }
+  - { field: clip, place: outgoing, where: outgoing/stt }
+  - { field: child, place: outgoing, where: outgoing/llm }
+  - { field: mother, place: outgoing, where: outgoing/llm }
+  - { field: child, place: outgoing, where: outgoing/tts }
+  - { field: mother, place: outgoing, where: outgoing/tts }
+  - { field: clip, place: files, where: data/audio/ }
+
+# Must be gone once these flows have ended, although allowed while they run.
+gone:
+  - field: clip
+    place: files
+    flows: [visit_confirm, visit_discard, visit_correct, export_register, supervisor_team]
