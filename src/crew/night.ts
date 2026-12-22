@@ -83,7 +83,6 @@ async function caseRunner(options: NightOptions, plan: Plan, dir: string) {
 
 /** Stops what a killed run left, writes the start line and reads or makes the plan. */
 async function openNight(options: NightOptions): Promise<Night> {
-  if (!/^\w[\w.-]*$/.test(options.name)) throw new Error(`Not a night name: ${options.name}`);
   const dir = join(options.runsDir, options.name);
   const paths = nightPaths(dir);
   const restart = existsSync(paths.log);

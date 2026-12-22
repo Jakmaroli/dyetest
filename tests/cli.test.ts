@@ -1,8 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.ts";
+import { ROOT } from "../src/drive/target.ts";
 
 let dir: string;
 beforeEach(async () => {
@@ -44,10 +45,32 @@ describe("run", () => {
     const { code, lines } = await call(["plug-test", "--runs-dir", dir]);
     expect(code).toBe(1);
     expect(lines).toEqual(["The night saved 0 cases and stopped before 5"]);
-    expect((await call(["plug-test", "--runs-dir", dir, "--name", "."])).lines[0]).toContain(
+    await mkdir(join(dir, "taken"));
+    expect((await call(["plug-test", "--runs-dir", dir, "--name", "taken"])).lines[0]).toContain(
       "already exists",
     );
   }, 30_000);
+
+  it.each(["night", "plug-test", "verify-log", "fix-one"])(
+    "%s refuses names and folders that lead elsewhere",
+    async (command) => {
+      const bad = [
+        ...["../up", "/etc", "a/b", "..", ".hidden", ""].map((name) => ["--name", name]),
+        ["--name", "a", "--targets", "boldidi,../up"],
+        ["--name", "a", "--leak", "../up"],
+        ...["--runs-dir", "--work-dir"].flatMap((flag) =>
+          ["/etc", `${dir}/../../etc`, "../outside", `${ROOT}../outside`, tmpdir()].map((path) => [
+            ...["--name", "a", flag, path],
+          ]),
+        ),
+      ];
+      for (const args of bad) {
+        const { code, lines } = await call([command, ...args]);
+        expect(code, args.join(" ")).toBe(1);
+        expect(lines[0], args.join(" ")).toMatch(/^Not (a \w+ name|inside )/);
+      }
+    },
+  );
 
   it("explains what fix-one needs", async () => {
     expect((await call(["fix-one", "--name", "a"])).lines).toEqual([

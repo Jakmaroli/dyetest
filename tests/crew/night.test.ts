@@ -191,10 +191,6 @@ describe("runNight", () => {
     expect(messages(dir)).toContain("[night] alive cases done=1 jobs left=1");
   });
 
-  it.each(["../up", "", ".hidden"])("refuses the name %j", async (name) => {
-    await expect(night({ name })).rejects.toThrow("Not a night name");
-  });
-
   it("refuses to start without the target's code", async () => {
     await expect(night({ env: {} })).rejects.toThrow("Set BOLDIDI_DIR");
     expect(existsSync(nightPaths(dir).cases)).toBe(false);

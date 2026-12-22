@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { folderInside, plainName } from "./core/paths.ts";
 import { fixOne } from "./crew/fix-one.ts";
 import { runFixes } from "./crew/fixes.ts";
 import { runNight, type NightOptions } from "./crew/night.ts";
@@ -31,15 +33,22 @@ type Print = (line: string) => void;
 const PLUG_JOB = "boldidi.visit_confirm.llm_down";
 const PLUG_KILL_AT = 5;
 
+/** A night's folders are in DyeTest, or in the temporary folder for a throwaway run. */
+const folder = (path: string) => folderInside(path, [ROOT, tmpdir()]);
+
+/** Reads the arguments. Every name and folder in them is checked here and nowhere else. */
 function read(args: string[], defaultName?: string) {
   const { values } = parseArgs({ args, options: OPTIONS });
-  const name = values.name ?? defaultName;
-  if (!name) throw new Error("Say which night with --name");
+  const given = values.name ?? defaultName;
+  if (given === undefined) throw new Error("Say which night with --name");
+  const name = plainName(given, "night");
+  const targets = values.targets.split(",").map((target) => plainName(target, "target"));
+  const leak = values.leak === undefined ? undefined : plainName(values.leak, "leak");
   const hours = values.hours === undefined ? undefined : Number(values.hours);
   if (hours !== undefined && !(hours >= 0)) throw new Error("--hours must be a number");
-  const runsDir = values["runs-dir"] ?? join(ROOT, "runs");
-  const workDir = values["work-dir"] ?? join(ROOT, "work", "nights");
-  return { ...values, name, hours, runsDir, workDir };
+  const runsDir = folder(values["runs-dir"] ?? join(ROOT, "runs"));
+  const workDir = folder(values["work-dir"] ?? join(ROOT, "work", "nights"));
+  return { ...values, name, targets, leak, hours, runsDir, workDir };
 }
 
 async function night(args: string[], print: Print): Promise<number> {
@@ -50,7 +59,7 @@ async function night(args: string[], print: Print): Promise<number> {
   const options: NightOptions = {
     ...(given["no-fix"] ? {} : { fix }),
     name,
-    targets: targets.split(","),
+    targets,
     only,
     hours,
     runsDir,
@@ -90,11 +99,11 @@ async function plug(args: string[], print: Print): Promise<number> {
   const given = read(args, `plug-${Date.now()}`);
   const { name, targets, only = PLUG_JOB } = given;
   // Its own folder under work/: a test is not one of the nights in runs/.
-  const runsDir = given["runs-dir"] ?? join(ROOT, "work", "plug");
-  const workDir = given["work-dir"] ?? join(runsDir, "cases");
+  const runsDir = given["runs-dir"] === undefined ? join(ROOT, "work", "plug") : given.runsDir;
+  const workDir = given["work-dir"] === undefined ? join(runsDir, "cases") : given.workDir;
   const dir = join(runsDir, name);
   if (existsSync(dir)) throw new Error(`${dir} already exists. The plug test needs a new night.`);
-  const night = ["--name", name, "--targets", targets, "--only", only, "--no-fix"];
+  const night = ["--name", name, "--targets", targets.join(","), "--only", only, "--no-fix"];
   const start = () => startNight([...night, "--runs-dir", runsDir, "--work-dir", workDir]);
 
   const { rows, problems } = await plugTest({ dir, start, killAt: PLUG_KILL_AT });

@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { plainName } from "../src/core/paths.ts";
 import { runCase } from "../src/drive/case.ts";
 import { ROOT, loadTarget, type TargetPack } from "../src/drive/target.ts";
 
@@ -18,11 +19,13 @@ export async function main(
   load: (name: string) => Promise<TargetPack> = loadTarget,
   workDir = join(ROOT, "work", "cases"),
 ): Promise<number> {
-  const [caseId] = args;
-  if (!caseId) {
+  const [given] = args;
+  if (!given) {
     output.note("Usage: npx tsx scripts/one-case.ts <caseId>");
     return 1;
   }
+  // A case id becomes a folder name. A later pass ends in `~<number>`.
+  const caseId = plainName(given, "case", /^\w[\w.-]*(~\d+)?$/);
   const pack = await load(caseId.split(".")[0] ?? "");
   const codeDir = env[pack.codeDirEnv];
   if (!codeDir) {
