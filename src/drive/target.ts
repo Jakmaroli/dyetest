@@ -103,9 +103,13 @@ export async function loadTarget(name: string): Promise<TargetPack> {
   return parseTarget(await readFile(join(ROOT, "targets", name, "target.yaml"), "utf8"));
 }
 
-/** Splits `target.flow.failure.shape.language`, refusing anything the pack does not list. */
+/**
+ * Splits `target.flow.failure.shape.language`, refusing anything the pack does not list.
+ * A later pass ends in `~<number>`, which only changes the dye.
+ */
 export function parseCaseId(pack: TargetPack, caseId: string): CaseParts {
-  const [target, flow = "", failure = "", shape = "", language = "", extra] = caseId.split(".");
+  const id = caseId.replace(/~[2-9]$|~[1-9]\d+$/, "");
+  const [target, flow = "", failure = "", shape = "", language = "", extra] = id.split(".");
   const known =
     extra === undefined &&
     target === pack.name &&
