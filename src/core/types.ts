@@ -22,6 +22,30 @@ export interface Hit {
   excerpt: string;
 }
 
+/** One captured file and the place it was captured from. */
+export interface Source {
+  place: Place;
+  path: string;
+}
+
+/** Where a field is expected. `where`, when given, is the start of the path. */
+export interface Rule {
+  field: Hit["field"];
+  place: Place;
+  where?: string;
+}
+
+/** A value that must be gone once one of these flows has ended. */
+export interface GoneRule extends Rule {
+  flows: string[];
+}
+
+/** The rules of one target. */
+export interface Policy {
+  allowed: Rule[];
+  gone: GoneRule[];
+}
+
 export interface CaseResult {
   caseId: string;
   jobId: string;
