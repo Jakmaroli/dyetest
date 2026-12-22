@@ -67,8 +67,18 @@ export interface CaseResult {
   error?: string;
 }
 
+/** What the Detective sees of one leak: the same failure, place and file again. */
+export interface Sign {
+  failure: string;
+  place: Place;
+  where: string;
+}
+
 export interface Leak {
   id: string;
+  /** A few words from Triage. A label, never evidence. */
+  title: string;
+  signs: Sign[];
   target: string;
   place: Place;
   failure: string;

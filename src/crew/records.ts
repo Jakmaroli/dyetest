@@ -10,6 +10,9 @@ export function nightPaths(dir: string) {
     plan: join(dir, "plan.json"),
     cases: join(dir, "cases.jsonl"),
     app: join(dir, "app.pid.json"),
+    leaks: join(dir, "leaks.json"),
+    fixes: join(dir, "fixes"),
+    fix: (leak: string) => join(dir, "fixes", leak),
     job: (key: string) => join(dir, "jobs", key),
     checkpoint: (key: string) => join(dir, "jobs", key, "checkpoint.json"),
   };
