@@ -5,7 +5,7 @@
 import { logEvent } from "../core/log.ts";
 import type { Leak } from "../core/types.ts";
 import { nightPaths } from "./records.ts";
-import { saveLeaks } from "./triage.ts";
+import { readLeaks, saveLeaks } from "./triage.ts";
 
 const log = (dir: string, message: string) => logEvent(nightPaths(dir).log, "fix", message);
 
@@ -28,6 +28,24 @@ export async function pause(
   }
   const waiting = leaks.filter((leak) => leak.waiting !== undefined).length;
   log(dir, `paused on a usage limit, leaks waiting=${waiting}`);
+}
+
+export async function anyWaiting(dir: string): Promise<boolean> {
+  return Boolean((await readLeaks(dir))?.some((leak) => leak.waiting !== undefined));
+}
+
+const OVER = "Tirion hit a usage limit, and the night ended before it could be fixed";
+
+/** The night is over, so what still waits is for a person. */
+export async function giveUp(dir: string): Promise<void> {
+  if (!(await anyWaiting(dir))) return;
+  const leaks = ((await readLeaks(dir)) ?? []).map((leak): Leak => {
+    const { waiting, ...rest } = leak;
+    if (waiting === undefined) return leak;
+    log(dir, `leak=${leak.id} needs-human: the night ended during a usage limit`);
+    return { ...rest, state: "needs-human", reason: `${OVER}: ${waiting}` };
+  });
+  await saveLeaks(dir, leaks);
 }
 
 /** Says that fixing starts again, if any of these leaks was waiting. */

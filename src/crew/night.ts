@@ -10,6 +10,7 @@ import { jobState, runJob } from "./job.ts";
 import { buildPlan, loadOrMakePlan, passId, type Job, type Plan } from "./plan.ts";
 import { keyOf, nightPaths, readResults } from "./records.ts";
 import { writeReport } from "./report.ts";
+import { anyWaiting, giveUp } from "./waiting.ts";
 
 const ALIVE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -26,7 +27,10 @@ export interface NightOptions {
   load?: (name: string) => Promise<TargetPack>;
   runCase?: (pack: TargetPack, caseId: string, options: CaseOptions) => Promise<CaseResult>;
   aliveMs?: number;
-  /** Fixes what pass 1 found. Returns, by target, the code with the proven fixes in. */
+  /**
+   * Fixes what pass 1 found, and is called again for leaks left waiting on a usage
+   * limit. Returns, by target, the code with every proven fix in.
+   */
   fix?: () => Promise<Record<string, string>>;
 }
 
@@ -36,7 +40,7 @@ interface Night {
   restart: boolean;
   deadline: number;
   run: (job: Job, caseId: string) => Promise<CaseResult>;
-  /** Fixes what pass 1 found, and runs later cases on the fixed code. */
+  /** Makes fixes, and runs later cases on the fixed code. */
   fix: () => Promise<void>;
   /** Jobs still to run in this pass. */
   left: number;
@@ -73,7 +77,9 @@ async function caseRunner(options: NightOptions, plan: Plan, dir: string) {
     try {
       for (const [name, fixed] of Object.entries(await options.fix())) {
         const target = targets.get(name);
-        if (target) targets.set(name, { ...target, programDir: target.codeDir, codeDir: fixed });
+        // The programs stay in the target's own folder, however often the code changes.
+        const programDir = target?.programDir ?? target?.codeDir;
+        if (target && programDir) targets.set(name, { ...target, programDir, codeDir: fixed });
       }
     } catch (error) {
       log(dir, `fixes FAILED ${reason(error)}`);
@@ -155,6 +161,11 @@ async function runPasses(night: Night): Promise<number> {
     if (!(await runPass(night, pass))) return pass;
     // Fixes come between the first pass and the next, however late it is.
     if (pass === 1) await night.fix();
+    // A later pass that ran something is a while later, so a usage limit may be over.
+    // One replayed after a restart ran nothing and is no reason to ask again.
+    else if (done(dir) > before && Date.now() < night.deadline && (await anyWaiting(dir))) {
+      await night.fix();
+    }
     // Repeating a pass that could not run anything would only spin.
     if (night.failed > failedBefore && done(dir) === before) return pass;
   }
@@ -177,6 +188,7 @@ export async function runNight(options: NightOptions): Promise<number> {
   }, options.aliveMs ?? ALIVE_MS);
   try {
     const passes = await runPasses(night);
+    await giveUp(night.dir);
     log(night.dir, `done cases=${done(night.dir)} passes=${passes} jobs failed=${night.failed}`);
     return night.failed;
   } finally {
