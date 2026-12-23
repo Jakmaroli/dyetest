@@ -4,6 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   agent,
   createOmega,
@@ -14,10 +15,12 @@ import {
 import { writeFileAtomic } from "../core/files.ts";
 import { logEvent } from "../core/log.ts";
 import type { Leak } from "../core/types.ts";
-import { plainGroups, toLeak, type Group } from "./groups.ts";
+import { plainGroups, sameSpot, toLeak, type Group } from "./groups.ts";
 import { nightPaths, readResults } from "./records.ts";
 
 const MODEL_MS = 120_000;
+const TRIES = 3;
+const RETRY_MS = 20_000;
 const TITLE_CHARS = 100;
 
 const INSTRUCTIONS = `You group data leaks by cause.
@@ -103,6 +106,8 @@ export interface TriageOptions {
   env: NodeJS.ProcessEnv;
   /** Builds the model. The default reads TRIAGE_MODEL. */
   provider?: () => ModelProvider;
+  /** Waits between tries. The default really waits. */
+  wait?: (ms: number) => Promise<unknown>;
 }
 
 function modelFrom(env: NodeJS.ProcessEnv): () => ModelProvider {
@@ -113,19 +118,46 @@ function modelFrom(env: NodeJS.ProcessEnv): () => ModelProvider {
   };
 }
 
-async function group(options: TriageOptions, groups: Group[]): Promise<Leak[]> {
-  const { name, dir, env } = options;
-  const log = (message: string) => logEvent(nightPaths(dir).log, "triage", message);
-  if (groups.length === 0) return [];
+type Log = (message: string) => void;
+
+const reason = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).slice(0, 300);
+
+/** The model's entries, or nothing when there is no model or every try failed. */
+async function askAgain(options: TriageOptions, groups: Group[], log: Log) {
+  let provider: ModelProvider;
   try {
-    const members = await ask(groups, (options.provider ?? modelFrom(env))());
+    provider = (options.provider ?? modelFrom(options.env))();
+  } catch (error) {
+    log(`no model: ${reason(error)}`);
+    return undefined;
+  }
+  const wait = options.wait ?? sleep;
+  for (let attempt = 1; attempt <= TRIES; attempt += 1) {
+    try {
+      return await ask(groups, provider);
+    } catch (error) {
+      log(`try ${attempt} of ${TRIES} failed: ${reason(error)}`);
+      if (attempt < TRIES) await wait(RETRY_MS);
+    }
+  }
+  return undefined;
+}
+
+async function group(options: TriageOptions, groups: Group[]): Promise<Leak[]> {
+  const { name, dir } = options;
+  const log: Log = (message) => logEvent(nightPaths(dir).log, "triage", message);
+  if (groups.length === 0) return [];
+  const members = await askAgain(options, groups, log);
+  if (members) {
     log(`grouped ${groups.length} plain groups into ${members.length} leaks`);
     return members.map((entry) => toLeak(name, entry.groups, entry.title || undefined));
-  } catch (error) {
-    const why = error instanceof Error ? error.message : String(error);
-    log(`model unavailable or reply invalid, using plain grouping: ${why.slice(0, 300)}`);
-    return groups.map((one) => toLeak(name, [one]));
   }
+  const spots = sameSpot(groups);
+  // The report finds this line by how it starts.
+  const counts = `${groups.length} plain groups into ${spots.length} leaks`;
+  log(`model unavailable or reply invalid, using plain grouping: ${counts}`);
+  return spots.map((spot) => toLeak(name, spot));
 }
 
 export const leaksPath = (dir: string) => nightPaths(dir).leaks;

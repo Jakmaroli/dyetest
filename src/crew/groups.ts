@@ -42,6 +42,17 @@ export function plainGroups(results: CaseResult[]): Group[] {
   return [...groups.values()];
 }
 
+/** Plain groups that differ only in the failure, joined. Used when there is no model. */
+export function sameSpot(groups: Group[]): Group[][] {
+  const spots = new Map<string, Group[]>();
+  for (const group of groups) {
+    const { target, place, where, fields } = group;
+    const key = JSON.stringify([target, place, where, [...fields].sort((a, b) => a.localeCompare(b))]);
+    spots.set(key, [...(spots.get(key) ?? []), group]);
+  }
+  return [...spots.values()];
+}
+
 const union = (lists: string[][]) => [...new Set(lists.flat())];
 
 /**

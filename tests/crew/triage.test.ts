@@ -11,6 +11,7 @@ import { hit, leakyResult } from "./leaky.ts";
 
 let dir: string;
 beforeEach(async () => {
+  waits = [];
   dir = await mkdtemp(join(tmpdir(), "dyetest-triage-"));
   const save = (id: string, ...hits: Parameters<typeof leakyResult>[1][]) =>
     appendRecord(nightPaths(dir).cases, leakyResult(id, ...hits));
@@ -24,20 +25,29 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function model(reply: unknown, seen: string[] = []): () => ModelProvider {
+/** Replies in turn; the last reply repeats. */
+function model(first: unknown, seen: string[] = [], ...later: unknown[]): () => ModelProvider {
+  const replies = [first, ...later];
   return () => ({
     id: "fake",
     supports: ["text"],
     generate(request: ModelRequest) {
       seen.push(JSON.stringify(request.messages));
+      const reply = replies.length > 1 ? replies.shift() : replies[0];
       if (reply instanceof Error) return Promise.reject(reply);
       return Promise.resolve({ content: JSON.stringify(reply) });
     },
   });
 }
 
+/** The waits asked for. Nothing really waits. */
+let waits: number[] = [];
+const wait = (ms: number) => {
+  waits.push(ms);
+  return Promise.resolve();
+};
 const run = (provider: () => ModelProvider, env = {}) =>
-  triage({ name: "one", dir, env, provider });
+  triage({ name: "one", dir, env, provider, wait });
 const said = () => readLog(nightPaths(dir).log).map(({ message }) => message);
 
 describe("triage", () => {
@@ -70,13 +80,52 @@ describe("triage", () => {
     ["the shape is wrong", { nothing: true }, "plain grouping"],
   ])("uses the plain grouping and logs it when %s", async (_name, reply, message) => {
     const leaks = await run(model(reply));
-    expect(leaks).toHaveLength(3);
+    expect(leaks).toHaveLength(2);
     expect(said().join()).toContain(message);
   });
 
+  it("uses the model's answer when it fails twice and then works", async () => {
+    const seen: string[] = [];
+    const down = new Error("stream cut off");
+    const good = { leaks: ["g1", "g2", "g3"].map((id) => ({ groups: [id], title: id })) };
+    const leaks = await run(model(down, seen, down, good));
+    expect(leaks.map(({ title }) => title)).toEqual(["g1", "g2", "g3"]);
+    expect(seen).toHaveLength(3);
+    expect(waits).toEqual([20_000, 20_000]);
+    expect(said().filter((line) => line.includes("stream cut off"))).toEqual([
+      "try 1 of 3 failed: stream cut off",
+      "try 2 of 3 failed: stream cut off",
+    ]);
+  });
+
+  it("joins groups that differ only in the failure when every try fails", async () => {
+    const seen: string[] = [];
+    const leaks = await run(model(new Error("down"), seen));
+    expect(seen).toHaveLength(3);
+    expect(waits).toEqual([20_000, 20_000]);
+    expect(said().filter((line) => line.startsWith("try "))).toHaveLength(3);
+    expect(said().at(-1)).toMatch(/^model unavailable.*3 plain groups into 2 leaks$/);
+    expect(leaks.map(({ failure }) => failure)).toEqual(["llm_down, llm_echo", "llm_down"]);
+    expect(leaks[0]?.signs).toHaveLength(2);
+    expect(leaks[0]?.caseIds).toHaveLength(2);
+  });
+
+  it("keeps different targets, places, files and fields apart in the fallback", async () => {
+    await rm(nightPaths(dir).cases);
+    const save = (id: string, ...found: Parameters<typeof leakyResult>[1][]) =>
+      appendRecord(nightPaths(dir).cases, leakyResult(id, ...found));
+    save("app.visit.llm_down.english.en", hit("log", "a.log"));
+    save("other.visit.llm_down.english.en", hit("log", "a.log"));
+    save("app.visit.llm_echo.english.en", hit("files", "a.log"));
+    save("app.visit.stt_down.english.en", hit("log", "b.log"));
+    save("app.visit.tts_down.english.en", hit("log", "a.log", "phone"));
+    expect(await run(model(new Error("down")))).toHaveLength(5);
+  });
+
   it("uses the plain grouping when no model is set", async () => {
-    expect(await triage({ name: "one", dir, env: {} })).toHaveLength(3);
+    expect(await triage({ name: "one", dir, env: {}, wait })).toHaveLength(2);
     expect(said().join()).toContain("TRIAGE_MODEL is not set");
+    expect(waits).toEqual([]);
   });
 
   it("asks no model when nothing was found", async () => {

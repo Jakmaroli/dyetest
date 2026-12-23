@@ -27,8 +27,10 @@ file, log or response. No model is ever asked "is this a leak?" or "is this fixe
 | Gatekeeper | code | Re-runs the leaking cases, the target's own tests, then the SonarQube gate | pass, or reasons |
 | Reporter | code, plus one AI-written summary | Writes the morning report from saved results | `report.html`, `report.md` |
 
-If the Triage or Reporter model is unavailable, group by place + failure + file, use a plain
-template, log that it happened, and carry on. A model outage must not stop the night.
+Triage tries its model up to 3 times, 20 seconds apart, and logs each failed try. If all fail,
+it joins the plain groups with the same target, place, file and fields. If the Reporter model is
+unavailable, use a plain template. Log that it happened, and carry on. A model outage must not
+stop the night.
 
 ## Files
 ```
