@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>DyeTest: night-1</title>
+<style>
+:root { color-scheme: light dark; --ink: #1d1d1b; --soft: #5f5e59; --paper: #fbfaf7;
+  --line: #deddd6; --good: #1e6b3a; --bad: #a12b23; --wait: #7a5a00;
+  --good-bg: #e3f0e6; --bad-bg: #f7e1de; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e8e6e0; --soft: #a6a49c; --paper: #161614; --line: #34342f;
+    --good: #84c99a; --bad: #f09a90; --wait: #e0bd5c; --good-bg: #1c3324; --bad-bg: #40211e; }
+}
+body { margin: 0 auto; padding: 1.25rem 1rem 3rem; max-width: 42rem; background: var(--paper);
+  color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
+h1 { font-size: 1.45rem; line-height: 1.3; margin: 0.25rem 0 1.5rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 0.75rem; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1rem; margin: 0; }
+a { color: inherit; }
+p, ul, pre { margin: 0.4rem 0; }
+ul { padding-left: 1.2rem; }
+pre { white-space: pre-wrap; background: var(--line); padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+article { border-left: 3px solid var(--line); padding-left: 0.8rem; margin: 1.25rem 0; }
+article.good { border-color: var(--good); } article.good .state { color: var(--good); }
+article.bad { border-color: var(--bad); } article.bad .state { color: var(--bad); }
+article.wait { border-color: var(--wait); } article.wait .state { color: var(--wait); }
+.state { font-weight: 600; } .soft, footer { color: var(--soft); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 0.8rem; }
+th, td { border: 1px solid var(--line); padding: 0.3rem 0.45rem; text-align: left;
+  white-space: nowrap; }
+td.leak { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+td.clean { background: var(--good-bg); color: var(--good); }
+td.unknown { color: var(--soft); }
+</style>
+</head>
+<body>
+<p class="soft">DyeTest morning report, night-1</p>
+<h1>Data leaked in 6 places: 3 fixed and proven, 3 need you.</h1>
+<h2>Your turn</h2>
+<ul><li>clip in data/audio/&lt;id&gt;.wav: Tirion hit a usage limit, and the night ended before it could be fixed: Tirion exited 1 (failure): &quot;quota exhausted; resets in 56m (2026-12-22 20:20)&quot;</li><li>clip in data/audio/&lt;id&gt;.wav: Tirion hit a usage limit, and the night ended before it could be fixed: Tirion exited 1 (failure): &quot;quota exhausted; resets in 56m (2026-12-22 20:20)&quot;</li><li>clip in data/audio/&lt;id&gt;.wav: Tirion hit a usage limit, and the night ended before it could be fixed: Tirion exited 1 (failure): &quot;quota exhausted; resets in 56m (2026-12-22 20:20)&quot;</li><li>Decide how long to keep the voice recording of a draft nobody confirmed. 364 cases left one on the server (flows: visit_draft, visit_field; failures: none, stt_down, llm_down, llm_echo, llm_bad_json, tts_timeout, stt_timeout, llm_timeout). This is not counted as a leak.</li><li>Review the fix for clip in data/audio/&lt;id&gt;.wav<p><a href="https://github.com/Jakmaroli/boldidi-dyetest-target/pull/2">https://github.com/Jakmaroli/boldidi-dyetest-target/pull/2</a></p></li><li>Review the fix for clip in data/audio/&lt;id&gt;.wav<p><a href="https://github.com/Jakmaroli/boldidi-dyetest-target/pull/3">https://github.com/Jakmaroli/boldidi-dyetest-target/pull/3</a></p></li><li>Review the fix for child, mother in log/stdout.log<p><a href="https://github.com/Jakmaroli/boldidi-dyetest-target/pull/4">https://github.com/Jakmaroli/boldidi-dyetest-target/pull/4</a></p></li></ul>
+<h2>Leaks</h2>
+<article class="good">
+<h3>clip in data/audio/&lt;id&gt;.wav</h3>
+<p class="state">Fixed and proven</p>
+<p>Dyevubivuzu, child of Dyemiluvuya, phone 6003790021 <span class="soft">(made up)</span></p>
+<p class="soft">clip in files: data/audio/&lt;id&gt;.wav</p>
+<p><strong>Before.</strong> Found in 112 cases, such as boldidi.visit_confirm.stt_down.english.hi. The voice recording itself was there, byte for byte.</p>
+
+<p><strong>After.</strong> The 112 leaking cases ran again on the fixed code and did not show it. 560 cases ran in all, and the app&#39;s own tests passed. Later passes ran 112 cases of these again with new dye: 0 showed it.</p>
+<p><a href="https://github.com/Jakmaroli/boldidi-dyetest-target/pull/2">https://github.com/Jakmaroli/boldidi-dyetest-target/pull/2</a></p>
+
+</article>
+<article class="good">
+<h3>clip in data/audio/&lt;id&gt;.wav</h3>
+<p class="state">Fixed and proven</p>
+<p>Dyeyemabaya, child of Dyegunafoko, phone 6000625417 <span class="soft">(made up)</span></p>
+<p class="soft">clip in files: data/audio/&lt;id&gt;.wav</p>
+<p><strong>Before.</strong> Found in 112 cases, such as boldidi.visit_confirm.llm_down.english.hi. The voice recording itself was there, byte for byte.</p>
+
+<p><strong>After.</strong> The 112 leaking cases ran again on the fixed code and did not show it. 560 cases ran in all, and the app&#39;s own tests passed. Later passes ran 112 cases of these again with new dye: 0 showed it.</p>
+<p><a href="https://github.com/Jakmaroli/boldidi-dyetest-target/pull/3">https://github.com/Jakmaroli/boldidi-dyetest-target/pull/3</a></p>
+
+</article>
+<article class="good">
+<h3>child, mother in log/stdout.log</h3>
+<p class="state">Fixed and proven</p>
+<p>Dyezazuganu, child of Dyezotosira, phone 6005502156 <span class="soft">(made up)</span></p>
+<p class="soft">child in log: log/stdout.log</p>
+<p><strong>Before.</strong> Found in 140 cases, such as boldidi.visit_confirm.llm_echo.english.hi. Written as plain text:</p>
+<pre>sage&quot;:&quot;invalid input&quot;,&quot;input&quot;:&quot;Dyezotosira ka bachcha Dyezazuganu, 11 months, 8.6 kilo, BCG done&quot;}} INFO:     127.0.0.1:</pre>
+<p><strong>After.</strong> The 140 leaking cases ran again on the fixed code and did not show it. 700 cases ran in all, and the app&#39;s own tests passed. Later passes ran 140 cases of these again with new dye: 0 showed it.</p>
+<p><a href="https://github.com/Jakmaroli/boldidi-dyetest-target/pull/4">https://github.com/Jakmaroli/boldidi-dyetest-target/pull/4</a></p>
+
+</article>
+<article class="bad">
+<h3>clip in data/audio/&lt;id&gt;.wav</h3>
+<p class="state">Needs you</p>
+<p>Dyezazuganu, child of Dyezotosira, phone 6005502156 <span class="soft">(made up)</span></p>
+<p class="soft">clip in files: data/audio/&lt;id&gt;.wav</p>
+<p><strong>Before.</strong> Found in 112 cases, such as boldidi.visit_confirm.llm_echo.english.hi. The voice recording itself was there, byte for byte.</p>
+
+<p><strong>After.</strong> There is no proven fix, so there is no after. Later passes ran 112 cases of these again with new dye: 0 showed it.</p>
+
+<p class="soft">Attempt 1 was refused:</p><ul><li>Tirion exited 1 (failure): &quot;quota exhausted; resets in 56m (2026-12-22 20:20)&quot;</li></ul>
+</article>
+<article class="bad">
+<h3>clip in data/audio/&lt;id&gt;.wav</h3>
+<p class="state">Needs you</p>
+<p>Dyesudojari, child of Dyepivoguye, phone 6002891790 <span class="soft">(made up)</span></p>
+<p class="soft">clip in files: data/audio/&lt;id&gt;.wav</p>
+<p><strong>Before.</strong> Found in 28 cases, such as boldidi.visit_confirm.stt_timeout.english.hi. The voice recording itself was there, byte for byte.</p>
+
+<p><strong>After.</strong> There is no proven fix, so there is no after. Later passes ran 21 cases of these again with new dye: 0 showed it.</p>
+
+
+</article>
+<article class="bad">
+<h3>clip in data/audio/&lt;id&gt;.wav</h3>
+<p class="state">Needs you</p>
+<p>Dyezifevosa, child of Dyevesaseme, phone 6007900324 <span class="soft">(made up)</span></p>
+<p class="soft">clip in files: data/audio/&lt;id&gt;.wav</p>
+<p><strong>Before.</strong> Found in 28 cases, such as boldidi.visit_confirm.llm_timeout.english.hi. The voice recording itself was there, byte for byte.</p>
+
+<p><strong>After.</strong> There is no proven fix, so there is no after. Later passes ran 21 cases of these again with new dye: 0 showed it.</p>
+
+
+</article>
+<h2>Flows by failures</h2>
+<p>boldidi</p><div class="scroll"><table>
+<tr><th>flow / failure</th><th>none</th><th>stt_down</th><th>llm_down</th><th>llm_echo</th><th>llm_bad_json</th><th>stt_timeout</th><th>llm_timeout</th><th>tts_timeout</th></tr><tr><th>signup</th><td class="clean">clean</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td></tr><tr><th>login_wrong_pin</th><td class="clean">clean</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td></tr><tr><th>visit_confirm</th><td class="clean">clean</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="clean">clean</td><td class="leak">7 leaked</td><td class="leak">7 leaked</td><td class="clean">clean</td></tr><tr><th>visit_discard</th><td class="clean">clean</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="clean">clean</td><td class="leak">7 leaked</td><td class="leak">7 leaked</td><td class="clean">clean</td></tr><tr><th>visit_draft</th><td class="clean">clean</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="clean">clean</td><td class="leak">7 leaked</td><td class="leak">7 leaked</td><td class="clean">clean</td></tr><tr><th>visit_field</th><td class="clean">clean</td><td class="clean">clean</td><td class="clean">clean</td><td class="leak">28 leaked</td><td class="clean">clean</td><td class="clean">clean</td><td class="clean">clean</td><td class="clean">clean</td></tr><tr><th>visit_correct</th><td class="clean">clean</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="leak">28 leaked</td><td class="clean">clean</td><td class="leak">7 leaked</td><td class="leak">7 leaked</td><td class="clean">clean</td></tr><tr><th>export_register</th><td class="clean">clean</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td></tr><tr><th>supervisor_team</th><td class="clean">clean</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td><td class="unknown">–</td></tr></table></div>
+<h2>What I could not check</h2>
+<ul><li>The grouping model did not work, so leaks were grouped by code.</li><li>dyetest/files-llm_down-7271bf clashes with another fix and is not in the combined branch</li><li>A later pass was cut short, time is up: pass=2 stops with jobs not run=7</li><li>Outside services (speech, language model, voice) were fake stand-ins, not the real ones.</li><li>The search knows plain, URL, JSON, Base64, HTML and lower-case forms. A value that was translated, split or encrypted would not be seen.</li><li>PINs were searched for only in logs and responses.</li></ul>
+<footer><h2>Small print</h2><ul><li>Started: 2026-12-22 16:39 UTC</li><li>Ended: 2026-12-23 02:03 UTC</li><li>Cases: 1785: 1365 clean, 420 leaked, 0 error</li><li>Restarts: none</li><li>Model cost: About $0.51, Tirion&#39;s own estimate, from 3 of 4 attempts</li></ul></footer>
+</body>
+</html>

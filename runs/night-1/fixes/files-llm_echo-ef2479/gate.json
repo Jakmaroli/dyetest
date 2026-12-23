@@ -1,0 +1,9 @@
+{
+  "pass": false,
+  "reasons": [
+    "Tirion exited 1 (failure): \"quota exhausted; resets in 56m (2026-12-22 20:20)\""
+  ],
+  "casesRun": 0,
+  "stop": "limit",
+  "try": 1
+}

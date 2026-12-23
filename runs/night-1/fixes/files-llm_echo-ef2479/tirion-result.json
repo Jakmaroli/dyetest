@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "session_id": "sess_2dbd2a4fad82b445",
+  "outcome": {
+    "status": "failed"
+  },
+  "exit_code": 1,
+  "exit_classification": "failure",
+  "tools": {
+    "calls": 0,
+    "successes": 0,
+    "errors": 0,
+    "denials": 0
+  },
+  "permissions": {
+    "mode": "allow-and-record",
+    "auto_approved": 0,
+    "denied": 0
+  },
+  "usage": {
+    "pricing_status": [
+      {
+        "provider": "claude_code",
+        "provider_profile": "claude_code",
+        "model": "claude-sonnet-5-6",
+        "pricing": {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        },
+        "reference_input_usd_micros_per_mtok": 2000000,
+        "reference_output_usd_micros_per_mtok": 10000000,
+        "unpriced_reason": "the provider returned no token counts or charged amount",
+        "accounting_available": false,
+        "pin_rate_config_path": [
+          "base_model_facts",
+          "claude_code:claude-sonnet-5-6"
+        ],
+        "refused_before_tokens": true
+      }
+    ],
+    "turn": {
+      "input_tokens": null,
+      "output_tokens": null,
+      "reasoning_output_tokens": null,
+      "cached_input_tokens": null,
+      "cache_write_input_tokens": null,
+      "estimated_usd_micros": null
+    },
+    "session": {
+      "input_tokens": null,
+      "output_tokens": null,
+      "reasoning_output_tokens": null,
+      "cached_input_tokens": null,
+      "cache_write_input_tokens": null,
+      "estimated_usd_micros": null,
+      "pricing_coverage_unknown": true,
+      "provider_request_attempts": 1
+    }
+  },
+  "provider": "claude_code",
+  "configured_model": "claude-sonnet-5-6",
+  "model_steps": 0,
+  "sandbox_degraded": false,
+  "approval_bypass": false,
+  "error": "quota exhausted; resets in 56m (2026-12-22 20:20)",
+  "claude_limit": {
+    "kind": "five_hour",
+    "resets_at_ms": 1797970800000
+  },
+  "effective_restrictions": {
+    "no_memory_auto_save": true
+  }
+}

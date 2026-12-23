@@ -1,0 +1,50 @@
+diff --git a/backend/app/services/sarvam.py b/backend/app/services/sarvam.py
+index cf9873b..0687844 100644
+--- a/backend/app/services/sarvam.py
++++ b/backend/app/services/sarvam.py
+@@ -26,7 +26,8 @@ async def stt(audio: bytes, filename: str, content_type: str, lang: str) -> str:
+         print(f"Speech-to-text failed: {type(e).__name__}", flush=True)
+         raise HTTPException(502, "sttFailed")
+     if r.status_code != 200:
+-        print(f"Speech-to-text failed: {r.status_code} {r.text[:300]}", flush=True)
++        # status only: the reply body can repeat what we sent (names of a child and mother)
++        print(f"Speech-to-text failed: {r.status_code}", flush=True)
+         raise HTTPException(502, "sttFailed")
+     return (r.json().get("transcript") or "").strip()
+ 
+@@ -47,7 +48,8 @@ async def extract(transcript: str) -> dict:
+         print(f"Extraction failed: {type(e).__name__}", flush=True)
+         raise HTTPException(502, "extractFailed")
+     if r.status_code != 200:
+-        print(f"Extraction failed: {r.status_code} {r.text[:300]}", flush=True)
++        # status only: the reply body can repeat the transcript we sent
++        print(f"Extraction failed: {r.status_code}", flush=True)
+         raise HTTPException(502, "extractFailed")
+     text = r.json()["choices"][0]["message"].get("content") or ""
+     m = re.search(r"\{.*\}", text, re.S)  # tolerate ```json fences or stray words
+diff --git a/backend/tests/test_sarvam.py b/backend/tests/test_sarvam.py
+index f75cb91..47cbfaa 100644
+--- a/backend/tests/test_sarvam.py
++++ b/backend/tests/test_sarvam.py
+@@ -119,6 +119,21 @@ def test_extract_timeout_or_no_connection_is_502_extractFailed(fake, mode):
+     assert (e.value.status_code, e.value.detail) == (502, "extractFailed")
+ 
+ 
++# ---- logs ------------------------------------------------------------------------------------
++@pytest.mark.parametrize("service", ["stt", "llm"])
++def test_error_reply_that_echoes_the_input_is_not_logged(monkeypatch, capsys, service):
++    said = "Sunita ki beti Priya 18 mahine"
++    reply = {"error": {"message": "invalid input", "input": said}}
++    client = lambda **args: httpx.AsyncClient(  # noqa: E731
++        transport=httpx.MockTransport(lambda request: httpx.Response(422, json=reply)), **args)
++    monkeypatch.setattr(sarvam, "httpx", SimpleNamespace(AsyncClient=client, HTTPError=httpx.HTTPError))
++    call = sarvam.stt(b"abc", "clip.webm", "audio/webm", "hi") if service == "stt" else sarvam.extract(said)
++    with pytest.raises(HTTPException):
++        run(call)
++    out, err = capsys.readouterr()
++    assert "422" in out and said not in out + err
++
++
+ # ---- tts -------------------------------------------------------------------------------------
+ def test_tts_in_demo_mode_makes_no_call(fake):
+     f = fake()
