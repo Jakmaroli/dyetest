@@ -1,5 +1,9 @@
 # DyeTest
 
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Jakmaroli_dyetest&metric=alert_status)](https://sonarcloud.io/project/overview?id=Jakmaroli_dyetest)
+
+**[Watch the demo (2 min 32 s)](https://youtu.be/Bx_F-fA3Xho)**
+
 **Fake customers go in at night. By morning you know where their data leaked.**
 
 ![The morning report](docs/report.png)
@@ -26,7 +30,8 @@ on the fixed code with new fake people, and none leaked.
 
 **What went wrong, from the logs.** Nobody touched the agents during `night-2`, but the laptop
 paused twice, for 18 and 11 minutes (04:11 to 04:29 and 04:48 to 04:59 UTC). A case that normally
-takes 61 seconds shows 1,091. The run carried on by itself both times, with the same process. Our
+takes 61 seconds shows 1,091. The run carried on by itself both times, with the same process. Without the pauses, it was
+working for 6 hours 3 minutes in all, but not in one unbroken stretch. Our
 own check allows 3 minutes of silence, so `npm run verify-log -- --name night-2` **fails**, and we
 left both the check and the log as they are.
 
